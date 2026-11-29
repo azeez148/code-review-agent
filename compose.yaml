@@ -1,0 +1,71 @@
+# Local development stack: PostgreSQL, a one-off migration, and the API.
+#
+#   docker compose up --build --wait   # start everything and wait until healthy
+#   curl http://localhost:8000/readyz
+#   docker compose down                # stop (add -v to delete the database volume)
+#
+# Host ports default to 5432 and 8000. If one is taken (for example by a locally
+# installed PostgreSQL), override it in your shell or in .env, e.g.
+#   POSTGRES_HOST_PORT=55432
+# Containers always talk to each other on 5432 inside the Compose network.
+#
+# Startup order is enforced, not hoped for:
+#   postgres (healthy) -> migrate (completed successfully) -> api (healthy)
+# Credentials here are for local development only.
+
+name: review-agent
+
+x-app: &app
+  build: .
+  image: review-agent:dev
+  environment: &app-env
+    APP_ENV: development
+    LOG_LEVEL: INFO
+    LOG_FORMAT: console
+    DATABASE_URL: postgresql://review_agent:review_agent@postgres:5432/review_agent
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_USER: review_agent
+      POSTGRES_PASSWORD: review_agent
+      POSTGRES_DB: review_agent
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432" # this machine only, not the network
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U review_agent -d review_agent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The slim image has no curl; Python's standard library is enough.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  pgdata:
