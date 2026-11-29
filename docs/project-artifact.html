@@ -1,0 +1,1137 @@
+<title>Code Review Agent Project Record</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: engineering record. Sticky table of contents on the left, one readable column of sections on the right; stacks on phones. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #1b2430;
+  --muted: #5a6676;
+  --line: #d9dee6;
+  --accent: #1f5fbf;
+  --accent-soft: #e6eefb;
+  --ok: #1d7a46; --ok-bg: #e3f4ea;
+  --warn: #9a5b00; --warn-bg: #fdf0da;
+  --crit: #b42318; --crit-bg: #fde8e6;
+  --info: #5b3fb0; --info-bg: #eee9fb;
+  --neutral: #4b5563; --neutral-bg: #eceff3;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f141b; --surface: #161d26; --fg: #e4e9f0; --muted: #9aa6b5; --line: #2a3441;
+  --accent: #7fb0ff; --accent-soft: #1a2a44;
+  --ok: #6fd39b; --ok-bg: #14301f; --warn: #f0b75a; --warn-bg: #33270f;
+  --crit: #ff8a80; --crit-bg: #3a1714; --info: #b9a4ff; --info-bg: #261d42;
+  --neutral: #b6c0cc; --neutral-bg: #232c37; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f141b; --surface: #161d26; --fg: #e4e9f0; --muted: #9aa6b5; --line: #2a3441;
+  --accent: #7fb0ff; --accent-soft: #1a2a44;
+  --ok: #6fd39b; --ok-bg: #14301f; --warn: #f0b75a; --warn-bg: #33270f;
+  --crit: #ff8a80; --crit-bg: #3a1714; --info: #b9a4ff; --info-bg: #261d42;
+  --neutral: #b6c0cc; --neutral-bg: #232c37; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; max-width: 1200px; margin: 0 auto;
+  padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; font-size: 13px; }
+nav.toc h2 { font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.toc a { color: var(--fg); text-decoration: none; display: block; padding: 3px 8px; border-radius: 4px; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+main { min-width: 0; display: grid; gap: 48px; }
+header.top { display: grid; gap: 12px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+h1 { font-family: var(--font-display); font-size: 2.1rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 1.45rem; margin: 0 0 12px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font-family: var(--font-display); font-size: 1.08rem; margin: 24px 0 8px; }
+p, li { max-width: 72ch; }
+section > p:first-of-type { margin-top: 0; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+code { background: var(--neutral-bg); padding: 1px 5px; border-radius: 3px; }
+pre { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; overflow-x: auto; line-height: 1.5; }
+.lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+
+.badge { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .02em; padding: 1px 7px; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.s-proposed { background: var(--neutral-bg); color: var(--neutral); }
+.s-discuss { background: var(--warn-bg); color: var(--warn); }
+.s-approved { background: var(--accent-soft); color: var(--accent); }
+.s-implemented { background: var(--info-bg); color: var(--info); }
+.s-verified { background: var(--ok-bg); color: var(--ok); }
+.s-rejected { background: var(--crit-bg); color: var(--crit); text-decoration: line-through; }
+.s-deferred { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
+.s-inprogress { background: var(--accent); color: var(--surface); }
+.sev-crit { background: var(--crit-bg); color: var(--crit); }
+.sev-high { background: var(--warn-bg); color: var(--warn); }
+.sev-med { background: var(--neutral-bg); color: var(--neutral); }
+.sev-low { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 12.5px; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.phases { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.phase { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.phase .num { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.phase .name { font-weight: 600; font-size: 13.5px; line-height: 1.3; }
+.phase.current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.callout { border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--surface); padding: 12px 16px; border-radius: 4px; }
+.callout p { margin: 4px 0; }
+.decisions { display: grid; gap: 8px; }
+.decision { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
+.decision .q { font-weight: 600; }
+.decision .r { grid-column: 2; color: var(--muted); font-size: 14px; }
+figure { margin: 16px 0; display: grid; gap: 8px; }
+figure .canvas { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; color: var(--fg); }
+figure svg { display: block; width: 100%; height: auto; min-width: 640px; }
+figcaption { font-size: 13px; color: var(--muted); max-width: 72ch; }
+svg text { font-family: var(--font-body); }
+svg .mono { font-family: var(--font-mono); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
+details + details { margin-top: 6px; }
+summary { cursor: pointer; font-weight: 600; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; margin: 10px 0 4px; font-size: 14px; }
+details dt { color: var(--muted); font-weight: 500; }
+details dd { margin: 0; }
+.empty { color: var(--muted); font-style: italic; }
+
+@media (max-width: 820px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  nav.toc { position: static; max-height: none; border: 1px solid var(--line); border-radius: 6px; padding: 12px; background: var(--surface); }
+  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  h1 { font-size: 1.6rem; }
+  details dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#status">Status</a></li>
+    <li><a href="#decisions">Open decisions</a></li>
+    <li><a href="#vision">Vision &amp; scope</a></li>
+    <li><a href="#assessment">Assessment</a></li>
+    <li><a href="#gaps">Requirement gaps</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#flows">Flows</a></li>
+    <li><a href="#tech">Technology</a></li>
+    <li><a href="#adrs">ADRs</a></li>
+    <li><a href="#data">Data model</a></li>
+    <li><a href="#workflow">Workflow &amp; states</a></li>
+    <li><a href="#ai">AI orchestration</a></li>
+    <li><a href="#config">Configuration</a></li>
+    <li><a href="#security">Threat model</a></li>
+    <li><a href="#dashboard">Dashboard</a></li>
+    <li><a href="#deployment">Deployment</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#phase1">Phase 1 plan</a></li>
+    <li><a href="#learning">Learning notes</a></li>
+    <li><a href="#files">File structure</a></li>
+    <li><a href="#facts">Platform facts</a></li>
+    <li><a href="#verification">Verification</a></li>
+    <li><a href="#risks">Risks &amp; issues</a></li>
+    <li><a href="#release">Release checklist</a></li>
+    <li><a href="#changelog">Changelog</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">docs/project-artifact.html · living record · last updated 2026-11-26</div>
+  <h1>AI Code Review Agent: Project Record</h1>
+  <p class="lede">A GitHub App that reviews pull requests with deterministic checks plus a primary AI reviewer and an AI critic, tracks findings across commits, and gates merges through policy. This page is the single source of truth for decisions, design and progress. It is updated after every decision and every phase.</p>
+  <div class="legend" aria-label="Status legend">Statuses:
+    <span class="badge s-proposed">Proposed</span>
+    <span class="badge s-discuss">Under discussion</span>
+    <span class="badge s-approved">Approved</span>
+    <span class="badge s-implemented">Implemented</span>
+    <span class="badge s-verified">Verified</span>
+    <span class="badge s-deferred">Deferred</span>
+    <span class="badge s-rejected">Rejected</span>
+  </div>
+</header>
+
+<section id="status">
+  <h2>Status</h2>
+  <p>Phase 0 is complete. Phase 1 was approved on 2026-11-27 and is in progress on branch <code>feature/phase-1-foundation</code>. All five tasks are done locally and their checks pass, including the Docker Compose stack. Phase 1 is not complete until the GitHub Actions workflow has run green on a pull request; that needs a push. Nothing is committed or merged yet, so nothing is marked Implemented.</p>
+  <div class="phases">
+    <div class="phase"><span class="num">PHASE 0</span><span class="name">Architecture &amp; decisions</span><span class="badge s-implemented">Complete</span></div>
+    <div class="phase current"><span class="num">PHASE 1</span><span class="name">Foundation &amp; CI</span><span class="badge s-inprogress">5/5 local · CI pending</span></div>
+    <div class="phase"><span class="num">PHASE 2</span><span class="name">GitHub App, webhooks, staging</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 3</span><span class="name">Broker, outbox &amp; run state machine</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 4</span><span class="name">Scope, config &amp; context</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 5</span><span class="name">Primary AI review &amp; publishing v1</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 6</span><span class="name">Findings lifecycle &amp; reconciliation</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 7</span><span class="name">Critic &amp; review levels</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 8</span><span class="name">Sandboxed static analysis</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 9</span><span class="name">Angular dashboard, auth, audit</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 10</span><span class="name">Hardening</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 11</span><span class="name">Gate policy &amp; controlled approval</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 12</span><span class="name">Notifications</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 13</span><span class="name">Release</span><span class="badge s-proposed">Proposed</span></div>
+  </div>
+</section>
+
+<section id="decisions">
+  <h2>Open decisions</h2>
+  <p>All Phase 0 decisions were answered by the owner on 2026-11-26. The full list is in <code>docs/decisions-log.md</code>. The only open item is approval of the Phase 1 plan.</p>
+  <div class="decisions">
+    <div class="decision"><span class="badge s-discuss">Open</span><span class="q">Approve the Phase 1 plan</span><span class="r">See <a href="#phase1">Phase 1 plan</a>. Local prerequisites (uv, Docker) are installed and checked.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Broker: RabbitMQ with Dramatiq</span><span class="r">Durable quorum queues and acknowledgement after processing suit multi-minute jobs. Redis is not used.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Queue: message broker plus a transactional outbox</span><span class="r">The owner's choice, replacing the Postgres jobs-table proposal. Postgres remains the source of truth for run state.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">DB access: sync SQLAlchemy</span><span class="r">Service functions own transactions. Workers scale by adding processes.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Tenancy</span><span class="r">Own repos first, then a private-beta SaaS. The data model is multi-tenant-ready from day 1.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">LLM keys</span><span class="r">Platform keys now. BYOK later, once envelope encryption and an SSRF allowlist exist.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">LLM providers</span><span class="r">Anthropic first. OpenAI, Gemini and others must be supported, and the model for each role and level is chosen in configuration.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Hosting: A, kept portable</span><span class="r">Hostinger VPS with Cloudflare Pages. All config comes from the environment and the deploy target is swappable, so moving host needs no code changes.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Merge gate</span><span class="r">A required check run. Bot approval comes later and needs human confirmation.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Config trust source</span><span class="r"><code>.ai-review.yml</code> is read from the base branch.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Untrusted code execution</span><span class="r">Never in api or worker. From Phase 8, only sandboxed analyzers that don't execute repo code.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">MVP languages</span><span class="r">Python and TypeScript/JavaScript.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Code privacy</span><span class="r">The provider data-retention stance is decided before the private beta.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Frontend and CI/CD</span><span class="r">Angular, latest stable. GitHub Actions.</span></div>
+  </div>
+  <p>The reasoning behind the queue and database-access decisions is in <a href="#learning">Learning notes</a>, under "Decision discussions".</p>
+</section>
+
+<section id="vision">
+  <h2>Vision &amp; scope</h2>
+  <p>A configurable, provider-agnostic AI review platform for GitHub pull requests. It must be reliable, secure against malicious repositories, cost-conscious, auditable and consistent across commits. It starts as a modular monolith and is built incrementally as a learning project.</p>
+  <h3>In scope for the MVP (through Phase 6)</h3>
+  <ul>
+    <li>GitHub App with webhook intake for PR opened, reopened, synchronize, closed and ready-for-review, plus manual triggers.</li>
+    <li>Changed-code review: findings only on changed lines, with surrounding code read as context.</li>
+    <li>A primary AI reviewer with structured, validated findings and token and cost budgets.</li>
+    <li>A check run summary, inline comments, and findings tracked and reconciled across commits.</li>
+    <li>Python and TypeScript/JavaScript first.</li>
+  </ul>
+  <h3>Non-goals for the MVP</h3>
+  <ul>
+    <li>Full-repository review. The config field exists, but the value is rejected until a later phase.</li>
+    <li>Executing PR code, installing dependencies, or running type checkers that load plugins.</li>
+    <li>Bot approval of PRs. The gate is a check run.</li>
+    <li>Billing, SSO, GitLab/Bitbucket, GitHub Enterprise Server.</li>
+    <li>Vector databases and embeddings.</li>
+  </ul>
+  <h3>Assumptions</h3>
+  <ul>
+    <li>Throughput needs are modest at first: tens of reviews per hour, not thousands.</li>
+    <li>LLM latency of seconds per call dominates runtime. Server concurrency does not.</li>
+    <li>Early users are the owner's own repositories, followed by a private beta.</li>
+  </ul>
+</section>
+
+<section id="assessment">
+  <h2>Assessment</h2>
+  <p>The product is viable. The hard problems are precision (avoiding noise), stable finding identity across commits, safe handling of untrusted repositories, and cost.</p>
+  <h3>Hardest parts, in order</h3>
+  <ol>
+    <li><strong>Finding identity across commits.</strong> LLM output is nondeterministic, so matching must combine exact and fuzzy strategies.</li>
+    <li><strong>Comment reconciliation.</strong> Rebases, force-pushes, outdated threads and GitHub's content-creation rate limits all complicate it.</li>
+    <li><strong>Sandboxed static analysis.</strong> Many linters execute repository-controlled configuration or plugins.</li>
+    <li><strong>Evaluating review quality.</strong> Building a labeled dataset is slow and manual.</li>
+    <li><strong>Cost and latency.</strong> Adding a critic roughly doubles both.</li>
+  </ol>
+  <h3>Changes to the original requirements</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Change</th><th>Reason</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>The merge gate is a required check run. Bot approval is optional and comes last.</td><td>Gives the same gating effect without handing approval authority to a model that can be prompt-injected.</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Config is read from the base branch.</td><td>Otherwise a PR can weaken its own review.</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Full-repository review is dropped from the MVP.</td><td>It's a different product with a different cost model.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Static analysis comes after AI review and publishing.</td><td>AI review alone delivers value, and the sandbox is the riskiest piece.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Add a noise budget: max comments per run, publish thresholds, a precision target.</td><td>Noise is what makes users mute review bots.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Simplify the finding lifecycle to open, fixed, dismissed and suppressed.</td><td>Publication state and verification verdicts are tracked separately.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Email notifications get low priority.</td><td>GitHub already notifies PR participants.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="gaps">
+  <h2>Requirement gaps</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Priority</th><th>Gap</th><th>Resolve by</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge sev-crit">Critical</span></td><td>C1 Business and deployment model: SaaS or self-hosted, and who pays for tokens</td><td>Phase 0</td></tr>
+      <tr><td><span class="badge sev-crit">Critical</span></td><td>C2 Untrusted code execution policy</td><td>Phase 0</td></tr>
+      <tr><td><span class="badge sev-crit">Critical</span></td><td>C3 Config trust source (base or head)</td><td>Phase 0</td></tr>
+      <tr><td><span class="badge sev-crit">Critical</span></td><td>C4 Approval semantics, and whether bot approvals count toward required reviews</td><td>Phase 0 (facts), Phase 11 (design)</td></tr>
+      <tr><td><span class="badge sev-crit">Critical</span></td><td>C5 Code privacy: provider data retention, privacy policy, deletion when the app is uninstalled</td><td>Before the private beta</td></tr>
+      <tr><td><span class="badge sev-high">High</span></td><td>Noise budget, precision target, PR size limits</td><td>Phase 5</td></tr>
+      <tr><td><span class="badge sev-high">High</span></td><td>Policy for fork, draft and bot-authored PRs</td><td>Phase 2</td></tr>
+      <tr><td><span class="badge sev-high">High</span></td><td>Who may trigger a manual review (write access required)</td><td>Phase 6</td></tr>
+      <tr><td><span class="badge sev-high">High</span></td><td>Force-push and rebase behavior; base branch changed mid-PR</td><td>Phase 6</td></tr>
+      <tr><td><span class="badge sev-high">High</span></td><td>Recovery of missed webhooks via a reconciliation sweep</td><td>Phase 6</td></tr>
+      <tr><td><span class="badge sev-high">High</span></td><td>User feedback on findings (dismiss, thumbs up/down)</td><td>Phase 6</td></tr>
+      <tr><td><span class="badge sev-med">Medium</span></td><td>GitHub Enterprise Server, monorepos, comment language, retention periods, latency target, rename/transfer events</td><td>Relevant phase</td></tr>
+      <tr><td><span class="badge sev-low">Low</span></td><td>Billing, SSO/SAML, i18n, other git hosts</td><td>Deferred</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p>A <strong>modular monolith</strong>: one codebase and one image, run as two process types (<code>api</code> and <code>worker</code>). A credential-free analyzer sandbox is added in Phase 8. PostgreSQL is the system of record and holds a transactional outbox. A relay process publishes outbox rows to RabbitMQ, and Dramatiq workers consume them. The Angular dashboard is a separate static build served from Cloudflare Pages. <span class="badge s-proposed">Proposed</span></p>
+  <figure>
+    <div class="canvas">
+    <svg viewBox="0 0 900 470" role="img" aria-label="Component diagram: GitHub sends webhooks to the API process, which writes runs and jobs to PostgreSQL in one transaction; worker processes claim jobs, run the stage pipeline, call LLM providers through the llm module, and write results to GitHub only through the github module. The Angular dashboard calls the API.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.3">
+        <rect x="20" y="20" width="160" height="56" rx="6"/>
+        <rect x="720" y="20" width="160" height="56" rx="6"/>
+        <rect x="20" y="370" width="160" height="56" rx="6"/>
+        <rect x="200" y="120" width="660" height="210" rx="8" stroke-dasharray="5 4"/>
+        <rect x="220" y="150" width="200" height="160" rx="6"/>
+        <rect x="440" y="150" width="400" height="160" rx="6"/>
+        <rect x="340" y="380" width="360" height="56" rx="6" stroke="#1f5fbf" stroke-width="2"/>
+      </g>
+      <g fill="currentColor" font-size="13">
+        <text x="100" y="45" text-anchor="middle" font-weight="600">GitHub</text>
+        <text x="100" y="63" text-anchor="middle" font-size="11">App · PRs · checks</text>
+        <text x="800" y="45" text-anchor="middle" font-weight="600">LLM providers</text>
+        <text x="800" y="63" text-anchor="middle" font-size="11">HTTPS, per-call budget</text>
+        <text x="100" y="395" text-anchor="middle" font-weight="600">Angular dashboard</text>
+        <text x="100" y="413" text-anchor="middle" font-size="11">Cloudflare Pages</text>
+        <text x="212" y="140" font-size="11">modular monolith · one image</text>
+        <text x="320" y="172" text-anchor="middle" font-weight="600">API process</text>
+        <text x="236" y="198" font-size="12" class="mono">webhooks/</text>
+        <text x="236" y="216" font-size="11">verify · dedupe · enqueue</text>
+        <text x="236" y="242" font-size="12" class="mono">api/  dashboard auth</text>
+        <text x="236" y="260" font-size="11">JSON for Angular</text>
+        <text x="236" y="290" font-size="11">replies &lt; 10 s, no LLM calls</text>
+        <text x="640" y="172" text-anchor="middle" font-weight="600">Worker processes</text>
+        <text x="456" y="198" font-size="12" class="mono">runs/      claim · lease · stages</text>
+        <text x="456" y="218" font-size="12" class="mono">config/ scope/ context/</text>
+        <text x="456" y="238" font-size="12" class="mono">review/    primary + critic</text>
+        <text x="456" y="258" font-size="12" class="mono">findings/  policy/</text>
+        <text x="456" y="278" font-size="12" class="mono">llm/       only caller of providers</text>
+        <text x="456" y="298" font-size="12" class="mono">github/    only writer to GitHub</text>
+        <text x="520" y="405" text-anchor="middle" font-weight="600">PostgreSQL</text>
+        <text x="520" y="423" text-anchor="middle" font-size="11">domain data · run leases · outbox · audit_events</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#ar)">
+        <path d="M120,76 L280,148"/>
+        <path d="M760,148 L760,78"/>
+        <path d="M640,148 L170,78"/>
+        <path d="M180,398 L218,280"/>
+        <path d="M320,310 L420,378"/>
+        <path d="M640,312 L600,378"/>
+      </g>
+      <g fill="currentColor" font-size="11">
+        <text x="160" y="118">webhook POST</text>
+        <text x="768" y="118">generate_structured()</text>
+        <text x="330" y="100">check run · review · resolve thread</text>
+        <text x="120" y="330">/api/v1 (cookie)</text>
+        <text x="300" y="352">run + outbox row, 1 txn</text>
+        <text x="630" y="352">lease + fenced writes</text>
+        <text x="720" y="400" font-size="11">jobs arrive via</text>
+        <text x="720" y="414" font-size="11">outbox relay → RabbitMQ</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Only <code>github/</code> writes to GitHub and only <code>llm/</code> calls model providers. The API saves the run and an outbox row in one transaction. A relay publishes the outbox row to RabbitMQ (not drawn), and workers consume it, then take the run's lease in Postgres.</figcaption>
+  </figure>
+  <h3>Component responsibilities</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Module</th><th>Owns</th><th>Does not own</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">webhooks</td><td>HMAC verification, delivery dedup, translating events into review commands</td><td>Any GitHub or LLM calls</td></tr>
+      <tr><td class="mono">runs</td><td>Run and stage state machine, outbox and relay, Dramatiq actors, leases, retries, supersession, cancellation</td><td>Review logic</td></tr>
+      <tr><td class="mono">config</td><td>System → org → repo resolution, validation, clamping to ceilings, snapshot + hash</td><td>Secrets</td></tr>
+      <tr><td class="mono">scope</td><td>Diff parsing, eligible-line map, exclusions, language detection</td><td>Context selection</td></tr>
+      <tr><td class="mono">context</td><td>Selecting surrounding code within the token budget; recording what was dropped</td><td>Model calls</td></tr>
+      <tr><td class="mono">llm</td><td>Provider port and adapters, pricing, token accounting, retries</td><td>Prompts and any GitHub knowledge</td></tr>
+      <tr><td class="mono">review</td><td>Versioned prompts, primary and critic stages, output schemas</td><td>Publishing</td></tr>
+      <tr><td class="mono">findings</td><td>Validation, fingerprints, cross-run matching, lifecycle</td><td>Comment rendering</td></tr>
+      <tr><td class="mono">policy</td><td>Pure gate decision: passed, changes requested, blocked; approval eligibility</td><td>Side effects</td></tr>
+      <tr><td class="mono">github</td><td>App auth and tokens, client, publisher, reconciliation</td><td>Deciding what to publish</td></tr>
+      <tr><td class="mono">audit</td><td>Append-only events written in the same transaction as the change</td><td>Operational logs</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="flows">
+  <h2>Flows</h2>
+  <h3>Webhook intake</h3>
+  <p>A POST arrives. The API verifies <code>X-Hub-Signature-256</code> with a constant-time compare, then inserts the delivery with <code>ON CONFLICT DO NOTHING</code>. A duplicate gets 200 and is dropped. Events sent by our own bot are ignored. The PR is upserted. Then, in one transaction, older active runs for that PR are marked superseded, the new run is inserted (with a unique idempotency key), and an outbox row is inserted. The API returns 202. The relay then publishes the outbox row to RabbitMQ.</p>
+  <h3>Review workflow</h3>
+  <p>A worker receives the message, takes the run's lease in Postgres, and runs the stages in order: config → scope → context → [static] → primary → [critic] → finalize findings → policy → publish → notify. It checks for cancellation and supersession at every stage boundary and persists a checkpoint after each stage.</p>
+  <h3>AI flow</h3>
+  <p>The context builder produces a budgeted bundle. The primary reviewer returns candidates. A deterministic validator drops findings whose anchor isn't an eligible line or whose evidence quote isn't in the file. The critic makes one batched verify-and-filter call. Findings are validated again, fingerprinted, matched against existing ones, and capped by the noise budget.</p>
+  <h3>Publishing</h3>
+  <p>The publisher re-fetches the PR head from GitHub and aborts if it differs from the run's head SHA. It then reconciles comments by fingerprint marker, writes the check run and summary, submits one review with the batched inline comments, and resolves threads for fixed findings.</p>
+  <h3>Approval (Phase 11)</h3>
+  <p>Policy marks the run eligible. The head SHA is checked again, a human confirms in the dashboard, the APPROVE review is submitted, and the action is audited. There is no automatic approval until evals prove precision and an org explicitly opts in.</p>
+</section>
+
+<section id="tech">
+  <h2>Technology</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Area</th><th>Choice</th><th>Alternatives considered</th><th>Why</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>API</td><td>FastAPI</td><td>Django, Litestar</td><td>Pydantic-native and explicit. Auth has to be assembled, which is acceptable.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Database</td><td>PostgreSQL 17+</td><td>MySQL, SQLite</td><td>Partial unique indexes, SKIP LOCKED, JSONB, RLS</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>ORM</td><td>SQLAlchemy 2.x, typed</td><td>SQLModel, raw SQL</td><td>Explicit transactions, works with Alembic</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>DB access</td><td>Sync</td><td>Async SQLAlchemy</td><td>LLM-bound workload; fewer pitfalls</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Migrations</td><td>Alembic</td><td>none</td><td>The standard choice; review autogenerate output by hand</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Jobs</td><td>Broker + transactional outbox</td><td>Postgres jobs table, Procrastinate</td><td>Owner's choice. Outbox keeps enqueueing atomic with run creation.</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Broker</td><td>RabbitMQ + Dramatiq</td><td>Redis (+ RQ/Arq/Dramatiq), Celery</td><td>Durable quorum queues, acknowledgement after processing, dead-letter queue, sync workers</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Redis</td><td>Not used in MVP</td><td>none</td><td>No result backend or cache needed yet</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Workflow</td><td>Custom persisted stage pipeline</td><td>LangGraph, Temporal, Prefect</td><td>A linear stage list with skips. Temporal is the migration path.</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>LLM</td><td>Thin port. Anthropic first, then OpenAI (which also covers OpenAI-compatible APIs), then Gemini; models chosen per role in config</td><td>LiteLLM, LangChain</td><td>Small surface; lower supply-chain risk</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Frontend</td><td>Angular, latest stable</td><td>Jinja2+HTMX, React+Vite</td><td>Owner's choice. Batteries included and sanitizes by default.</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Packaging</td><td>uv, pyproject, src layout</td><td>poetry, pip-tools</td><td>Fast, lockfile, manages Python versions</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Quality</td><td>ruff, mypy --strict, pytest</td><td>pyright</td><td>Standard tools</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Test infra</td><td>testcontainers Postgres, respx, fake LLM</td><td>SQLite</td><td>Real Postgres semantics</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>Observability</td><td>structlog JSON now, OpenTelemetry later</td><td>none</td><td>Start simple</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td>CI/CD</td><td>GitHub Actions + GHCR + Environments</td><td>none</td><td>Owner's choice</td><td><span class="badge s-approved">Approved</span></td></tr>
+      <tr><td>Hosting</td><td>Hostinger VPS + Cloudflare Pages, kept portable</td><td>Render + Render Postgres; Render + Hostinger DB (rejected)</td><td>DB sits next to the app, full Docker control for the sandbox, low cost. Moving host needs no code changes.</td><td><span class="badge s-approved">Approved</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="adrs">
+  <h2>Architecture decision records</h2>
+  <p>Full text lives in <code>docs/adr/</code>. Summaries are below. ★ marks decisions waiting for the owner.</p>
+  <details><summary>ADR-0001 Modular monolith <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>One deployable with <code>api</code> and <code>worker</code> processes. Boundaries are enforced by an import-linter contract in CI.</dd><dt>Alternatives</dt><dd>Microservices, serverless functions</dd><dt>Consequence</dt><dd>Only <code>github/</code> calls GitHub and only <code>llm/</code> calls providers.</dd></dl></details>
+  <details><summary>ADR-0002 FastAPI <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>FastAPI, with <code>Depends</code> at the edge and constructor injection inside services. No DI container.</dd><dt>Alternatives</dt><dd>Django, Litestar</dd><dt>Risk</dt><dd>Auth and sessions have to be assembled by hand.</dd></dl></details>
+  <details><summary>ADR-0003 PostgreSQL as system of record <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>One database for domain data, workflow state and leases, the outbox, and audit.</dd><dt>Risk</dt><dd>Low. Published outbox rows need pruning.</dd></dl></details>
+  <details><summary>ADR-0004 Sync SQLAlchemy 2.x <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>Sync sessions. Service functions own transactions; routes and query functions never do.</dd><dt>Alternatives</dt><dd>Async SQLAlchemy</dd></dl></details>
+  <details><summary>ADR-0005 Message broker (RabbitMQ + Dramatiq) with a transactional outbox <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>The run and an outbox row are saved in one transaction. A relay publishes the row to RabbitMQ with publisher confirms. Dramatiq workers take the run's lease in Postgres before working. Delivery is at-least-once with idempotent consumers, plus a dead-letter queue and a recovery sweep.</dd><dt>Alternatives</dt><dd>Redis as the broker, Celery, a Postgres jobs table (the earlier proposal)</dd><dt>Risk</dt><dd>RabbitMQ's consumer acknowledgement timeout must exceed the longest review. Verify in Phase 3.</dd></dl></details>
+  <details><summary>ADR-0006 Persisted stage pipeline <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>A run state machine with idempotent stages and per-stage checkpoints.</dd><dt>Migration path</dt><dd>Temporal, if workflows become long, branching or human-in-the-loop.</dd></dl></details>
+  <details><summary>ADR-0007 GitHub App <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>A GitHub App with minimal permissions: Metadata read, Contents read, Pull requests write, Checks write. Permissions are verified in <a href="#facts">platform facts</a>.</dd><dt>Alternatives</dt><dd>Personal access token, OAuth App</dd></dl></details>
+  <details><summary>ADR-0008 Webhook intake <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>HMAC verification, delivery-ID dedup, asynchronous processing, and a periodic reconciliation sweep.</dd></dl></details>
+  <details><summary>ADR-0009 AI provider abstraction <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>A thin <code>LLMClient.generate_structured</code> port. Adapters: Anthropic first, then OpenAI (which also covers OpenAI-compatible endpoints), then a native Gemini adapter if needed. Others plug in by name. The model for each role and level is chosen in config, and repo config can only pick from the org allowlist. Every adapter passes a shared contract test suite.</dd></dl></details>
+  <details><summary>ADR-0010 Primary reviewer and critic <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>Verify-and-filter by default, in one batched call. The expand mode is bounded. The critic sees the code, not the primary's reasoning. The benefit must be proven by evals.</dd></dl></details>
+  <details><summary>ADR-0011 Context management <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>Structured relational state and short summaries, with no vector DB. Code is always re-read at the new head SHA.</dd></dl></details>
+  <details><summary>ADR-0012 Changed-code scope <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>Findings anchor to eligible lines or to the nearest triggering changed line. Otherwise they go in the summary only. Validation enforces this.</dd></dl></details>
+  <details><summary>ADR-0013 Static analysis in a sandbox <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>Only tools that don't execute repo code, with forced configs, in a container with no credentials and no network. Installs and type checkers are deferred.</dd></dl></details>
+  <details><summary>ADR-0014 Token and cost limits <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>Nested stage, run, repo and org budgets. Cost is reserved before a call and reconciled after it. Exhaustion degrades gracefully and records partial reasons. Routing is rule-based.</dd></dl></details>
+  <details><summary>ADR-0015 Audit <span class="badge s-proposed">Proposed</span></summary><dl><dt>Decision</dt><dd>An append-only <code>audit_events</code> table, kept separate from logs, with no secrets or code bodies. A hash chain comes later.</dd></dl></details>
+  <details><summary>ADR-0016 Security baseline <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>No PR code execution in api or worker. Secrets redacted before prompts. Model markdown sanitized. Config read from the base branch. Tenant ID on every query.</dd></dl></details>
+  <details><summary>ADR-0017 Approval <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>The check run is the gate. Real approval is off by default, opt-in at org level, confirmed by a human, and bound to the SHA.</dd></dl></details>
+  <details><summary>ADR-0018 Dashboard: Angular <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>An Angular SPA (latest stable) with a TypeScript client generated from OpenAPI. Same-site cookie session with CSRF. <code>bypassSecurityTrust*</code> is banned.</dd><dt>Rejected</dt><dd>Jinja2+HTMX, React</dd></dl></details>
+  <details><summary>ADR-0019 Deployment and tenancy <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>A multi-tenant-ready data model, operated first for the owner's repos, then a private beta.</dd></dl></details>
+  <details><summary>ADR-0020 CI/CD and hosting <span class="badge s-approved">Approved</span></summary><dl><dt>Decision</dt><dd>GitHub Actions CI on every PR. CD builds an image to GHCR, deploys to staging, then to production after manual approval, using the same image. The frontend deploys to Cloudflare Pages.</dd><dt>Hosting</dt><dd>A: Hostinger VPS with Docker Compose. It must stay portable: environment-only config, one image, a <code>DEPLOY_TARGET</code>-selected deploy job, and only standard Postgres features.</dd></dl></details>
+</section>
+
+<section id="data">
+  <h2>Data model</h2>
+  <p>Tables are introduced in the phase that needs them. None are created speculatively. <span class="badge s-proposed">Proposed</span></p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Table</th><th>Phase</th><th>Key constraints</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">installations</td><td class="n">2</td><td>UNIQUE(github_installation_id)</td></tr>
+      <tr><td class="mono">repositories</td><td class="n">2</td><td>UNIQUE(github_repo_id); idx(installation_id)</td></tr>
+      <tr><td class="mono">pull_requests</td><td class="n">2</td><td>UNIQUE(repository_id, number)</td></tr>
+      <tr><td class="mono">webhook_deliveries</td><td class="n">2</td><td>UNIQUE(delivery_id); payload kept 14 days</td></tr>
+      <tr><td class="mono">review_runs</td><td class="n">3</td><td>UNIQUE(idempotency_key); partial unique: one active run per PR; lease_owner, lease_expires_at, attempt</td></tr>
+      <tr><td class="mono">outbox_messages</td><td class="n">3</td><td>Partial idx on unpublished rows; published rows pruned</td></tr>
+      <tr><td class="mono">review_stages</td><td class="n">3</td><td>UNIQUE(run_id, name)</td></tr>
+      <tr><td class="mono">model_invocations</td><td class="n">5</td><td>idx(run_id); idx(installation_id, created_at)</td></tr>
+      <tr><td class="mono">findings</td><td class="n">5–6</td><td>UNIQUE(pull_request_id, fingerprint)</td></tr>
+      <tr><td class="mono">finding_observations</td><td class="n">5–6</td><td>idx(run_id); also stores rejected candidates</td></tr>
+      <tr><td class="mono">github_comments</td><td class="n">6</td><td>UNIQUE(finding_id)</td></tr>
+      <tr><td class="mono">audit_events</td><td class="n">3+</td><td>Append-only grants; idx(installation_id, ts)</td></tr>
+      <tr><td class="mono">users, sessions</td><td class="n">9</td><td>Deferred</td></tr>
+      <tr><td class="mono">approval_actions</td><td class="n">11</td><td>Deferred</td></tr>
+      <tr><td class="mono">notifications, preferences</td><td class="n">12</td><td>Deferred</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Transaction boundaries</h3>
+  <ul>
+    <li><strong>Webhook intake:</strong> the delivery, PR upsert, supersession, run and outbox row are written in one transaction.</li>
+    <li><strong>Each stage:</strong> the stage result, stage status and audit event are written in one transaction.</li>
+    <li><strong>GitHub calls</strong> happen outside transactions. Each effect is recorded afterwards, and reconciliation makes retries safe.</li>
+  </ul>
+  <h3>Concurrency</h3>
+  <p>The outbox relay claims rows with <code>SKIP LOCKED</code>. Workers take the run lease with a conditional UPDATE, so duplicate messages do nothing. Every stage commit is fenced with <code>WHERE lease_owner = :me AND status = 'running'</code>, so a worker that has lost its lease stops. <code>review_runs</code> has an optimistic <code>version</code> column. Every tenant-scoped row reaches <code>installation_id</code>.</p>
+</section>
+
+<section id="workflow">
+  <h2>Workflow &amp; states</h2>
+  <figure>
+    <div class="canvas">
+    <svg viewBox="0 0 860 300" role="img" aria-label="Run state machine: queued moves to running when claimed; running moves to completed, failed, or superseded; queued can also become superseded or cancelled; lease expiry returns the job to claimable while the run resumes from its last checkpoint.">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.3">
+        <rect x="30" y="120" width="120" height="44" rx="22"/>
+        <rect x="290" y="120" width="120" height="44" rx="22" stroke="#1f5fbf" stroke-width="2"/>
+        <rect x="620" y="30" width="200" height="44" rx="22"/>
+        <rect x="620" y="120" width="200" height="44" rx="22"/>
+        <rect x="620" y="210" width="200" height="44" rx="22"/>
+        <rect x="30" y="230" width="120" height="44" rx="22"/>
+      </g>
+      <g fill="currentColor" font-size="13" text-anchor="middle">
+        <text x="90" y="147" class="mono">queued</text>
+        <text x="350" y="147" class="mono">running</text>
+        <text x="720" y="57" class="mono">completed</text>
+        <text x="720" y="147" class="mono">failed</text>
+        <text x="720" y="237" class="mono">superseded</text>
+        <text x="90" y="257" class="mono">cancelled</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#ar2)">
+        <path d="M150,142 L288,142"/>
+        <path d="M410,135 L618,58"/>
+        <path d="M410,142 L618,142"/>
+        <path d="M410,150 L618,225"/>
+        <path d="M90,164 L90,228"/>
+        <path d="M150,155 C300,300 500,290 618,240"/>
+        <path d="M330,120 C310,70 390,70 372,118"/>
+      </g>
+      <g fill="currentColor" font-size="11">
+        <text x="168" y="134">claim (lease)</text>
+        <text x="470" y="80">all stages done</text>
+        <text x="470" y="134">error, attempts used</text>
+        <text x="470" y="200">newer head SHA</text>
+        <text x="96" y="200">cancel</text>
+        <text x="250" y="262">newer head SHA</text>
+        <text x="300" y="62">lease expired → resume</text>
+        <text x="720" y="92" text-anchor="middle">outcome: passed | changes_requested | blocked</text>
+        <text x="720" y="106" text-anchor="middle">partial: true | false</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Partial and blocked are outcomes of a completed run, not separate states. A worker crash doesn't change the run state: the lease expires, another worker claims the job and skips stages that already succeeded.</figcaption>
+  </figure>
+  <h3>Stages</h3>
+  <p><code>resolve_config → compute_scope → build_context → static_analysis* → primary_review → critic_review* → finalize_findings → evaluate_policy → publish → notify*</code> (* optional by level or phase). Each stage is <code>pending → running → succeeded | failed | skipped(reason)</code>.</p>
+  <h3>Failure, retry, supersession</h3>
+  <ul>
+    <li><strong>Transient errors</strong> (429, 5xx, timeouts): retry within the stage up to 3 times, with backoff that respects <code>retry-after</code>.</li>
+    <li><strong>Permanent errors</strong> (a schema still invalid after one repair, or a 4xx): an optional stage marks the run <em>partial</em>; a required stage fails the run with a neutral check.</li>
+    <li><strong>Supersession:</strong> the intake marks old runs superseded, and workers stop at the next boundary. The publish guard re-fetches the head SHA from GitHub before writing anything.</li>
+    <li><strong>Loop prevention:</strong> our own bot's events are ignored, delivery IDs are deduplicated, idempotency keys prevent duplicate runs, tool and LLM call counts are capped, and Dramatiq retries are capped before a message goes to the dead-letter queue.</li>
+  </ul>
+</section>
+
+<section id="ai">
+  <h2>AI orchestration</h2>
+  <p>The <strong>orchestrator</strong> is deterministic code. <strong>Tools</strong> are deterministic functions. The <strong>agentic</strong> part is narrow: LLM stages decide which findings exist and how severe and confident they are. In Deep mode only, the primary reviewer also gets a bounded read-only tool loop of about 8 calls. The LLM never holds credentials and never triggers write actions. <span class="badge s-proposed">Proposed</span></p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Level</th><th>Context</th><th>Static</th><th>Critic</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>Quick</td><td>Diff + small hunk context</td><td>Fast tools</td><td>Off</td><td>Low</td></tr>
+      <tr><td>Standard (default)</td><td>+ enclosing functions, imports, direct callees</td><td>Full MVP set</td><td>Verify-and-filter</td><td>Medium</td></tr>
+      <tr><td>Deep</td><td>+ bounded tool loop, cross-file flow</td><td>Full</td><td>Verify-and-expand (bounded)</td><td>High</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Validation before trust</h3>
+  <p>A candidate is rejected if its anchor isn't an eligible line, if its <em>verbatim evidence quote</em> isn't present in the file at the head SHA, if it's below the confidence floor, or if its category isn't allowed. This cheap check filters many hallucinations before the critic sees them.</p>
+  <h3>Prompts and structured output</h3>
+  <p>Prompts are versioned files, and <code>prompt_version</code> is recorded on every call. Untrusted code goes in delimited data blocks. The provider's native structured output is used, then Pydantic validation, then one repair retry, then the stage fails. A shared static prefix enables prompt caching.</p>
+  <h3>Fingerprints</h3>
+  <p><code>sha256(path, category, normalized anchor code ±2 lines, rule id or title stem)</code>. Matching goes in order: exact fingerprint, then fuzzy (same path and category, overlapping region after line mapping, similar title), then a new finding.</p>
+  <h3>Context and tokens</h3>
+  <p>Files are ranked by risk and chunked by file or function. Budgets nest: stage, run, repo, org. On exhaustion the run drops low-priority files, then skips the critic's expand pass, then skips the critic, and records <code>partial_reasons</code>. Model routing is rule-based.</p>
+  <h3>Evaluation</h3>
+  <p>Evaluation starts in Phase 5. The dataset combines seeded bugs, reverted historical bug fixes, clean PRs (to measure false positives) and prompt-injection cases. Metrics: precision, recall, location accuracy, severity accuracy, duplicate rate, critic agreement, cost and latency per PR. Prompt or model changes must pass a regression gate. Results across runs are averaged to account for nondeterminism.</p>
+</section>
+
+<section id="config">
+  <h2>Configuration</h2>
+  <p>Precedence: <strong>system ceilings</strong> (env and secrets) &gt; <strong>org policy</strong> (allowlists, caps, approval) &gt; <strong>repo file</strong> <code>.ai-review.yml</code> (preferences within allowed bounds) &gt; <strong>run override</strong> (level on a manual trigger). The repo file is read from the base branch, validated against a versioned schema, and can only tighten or choose within org bounds. The merged result is stored on the run with a hash. Secrets never appear in repo config. <span class="badge s-proposed">Proposed</span></p>
+</section>
+
+<section id="security">
+  <h2>Threat model</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Threat</th><th>Severity</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr><td>T1</td><td>Untrusted code execution steals the App key or provider keys</td><td><span class="badge sev-crit">Critical</span></td><td>No execution in api or worker. The analyzer container has no credentials or network, a read-only FS, limits and forced configs.</td></tr>
+      <tr><td>T2</td><td>A PR edits <code>.ai-review.yml</code> to weaken its own review</td><td><span class="badge sev-crit">Critical</span></td><td>Base-branch config; repo config can only tighten; approval is org-only.</td></tr>
+      <tr><td>T3</td><td>Prompt injection produces a clean verdict, then approval</td><td><span class="badge sev-crit">Critical</span></td><td>No LLM write tools, deterministic gate, human-confirmed approval, injection cases in the evals.</td></tr>
+      <tr><td>T4</td><td>Webhook spoofing or replay</td><td><span class="badge sev-high">High</span></td><td>HMAC with constant-time compare, delivery-ID dedup.</td></tr>
+      <tr><td>T5</td><td>Key leakage via logs, prompts or errors</td><td><span class="badge sev-high">High</span></td><td>Secret manager, log redaction, no bodies or headers in logs.</td></tr>
+      <tr><td>T6</td><td>Repo secrets sent to providers or comments</td><td><span class="badge sev-high">High</span></td><td>Redaction before prompts; model output scanned before publishing.</td></tr>
+      <tr><td>T7</td><td>Exfiltration via model markdown (images, links, mentions)</td><td><span class="badge sev-high">High</span></td><td>Strip images, allow only GitHub links, escape <code>@</code> and <code>#</code>.</td></tr>
+      <tr><td>T8</td><td>Cross-tenant leakage</td><td><span class="badge sev-high">High</span></td><td>Tenant ID on every query, per-installation tokens, isolation tests, RLS later.</td></tr>
+      <tr><td>T9</td><td>Budget abuse (fork spam, push storms, huge diffs)</td><td><span class="badge sev-high">High</span></td><td>Fork policy, supersession, size caps, per-repo and per-org caps.</td></tr>
+      <tr><td>T10</td><td>Stale publication or approval on the wrong SHA</td><td><span class="badge sev-high">High</span></td><td>Publish guard, fencing, approval bound to the SHA.</td></tr>
+      <tr><td>T11</td><td>SSRF via configurable endpoints</td><td><span class="badge sev-med">Medium</span></td><td>No endpoints in repo config; allowlist; private IP ranges blocked.</td></tr>
+      <tr><td>T12</td><td>Path traversal or malicious archives</td><td><span class="badge sev-med">Medium</span></td><td>Fetch by path via the API; safe extraction.</td></tr>
+      <tr><td>T13</td><td>Dashboard XSS from model output</td><td><span class="badge sev-med">Medium</span></td><td>Angular sanitization, sanitizing markdown pipe, <code>bypassSecurityTrust*</code> banned, strict CSP.</td></tr>
+      <tr><td>T14</td><td>Unauthorized dashboard use or trigger abuse</td><td><span class="badge sev-med">Medium</span></td><td>GitHub OAuth, membership-derived access, write permission required for triggers, CSRF.</td></tr>
+      <tr><td>T15</td><td>Our own supply chain</td><td><span class="badge sev-med">Medium</span></td><td>Hashed lockfile, Dependabot, pinned images, minimal dependencies.</td></tr>
+      <tr><td>T16</td><td>Audit tampering</td><td><span class="badge sev-low">Low</span></td><td>Append-only grants; hash chain later.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout" style="margin-top:16px">
+    <p><strong>Blocked until their security prerequisites are met</strong></p>
+    <ul>
+      <li>Tool execution: needs the sandbox ADR and escape tests.</li>
+      <li>BYOK and custom endpoints: need encryption and an SSRF allowlist.</li>
+      <li>Real PR approval: needs the policy engine, base-branch config, an eval precision bar and audit.</li>
+      <li>Public multi-tenant launch: needs isolation tests, retention and deletion, and a privacy policy.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="dashboard">
+  <h2>Dashboard</h2>
+  <p>An Angular SPA on Cloudflare Pages that calls <code>api.&lt;domain&gt;/api/v1</code>. <span class="badge s-approved">Angular approved</span> <span class="badge s-proposed">scope proposed</span></p>
+  <h3>MVP (Phase 9)</h3>
+  <ul>
+    <li>Login with GitHub.</li>
+    <li>Repositories (enabled, last run, monthly cost).</li>
+    <li>Runs list with status and outcome filters.</li>
+    <li>Run detail: header, stage timeline (status, duration, model or tool, tokens, cost, errors), findings with critic verdicts and lifecycle, collapsed rejected candidates, and a re-run button.</li>
+  </ul>
+  <h3>Later</h3>
+  <p>Overview and queue health, usage charts and budgets, audit search, config viewer and editor, approval confirmation queue, notification preferences, feedback analytics.</p>
+  <pre>Overview* · Repositories · Runs → Run detail → Finding · Usage* · Audit* · Settings*     (* later)</pre>
+</section>
+
+<section id="deployment">
+  <h2>Deployment</h2>
+  <p>GitHub Actions handles CI and CD, and hosting uses option A <span class="badge s-approved">Approved</span>. The setup must stay portable, so moving host later is a configuration change, not a code change.</p>
+  <figure>
+    <div class="canvas">
+    <svg viewBox="0 0 880 290" role="img" aria-label="Deployment: GitHub Actions builds an image to GHCR, deploys over SSH to a Hostinger VPS running Caddy, api, worker and Postgres in Docker Compose, and deploys the Angular build to Cloudflare Pages; Cloudflare proxies app and api subdomains; nightly backups go to off-site storage.">
+      <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.3">
+        <rect x="20" y="30" width="170" height="60" rx="6"/>
+        <rect x="20" y="190" width="170" height="60" rx="6"/>
+        <rect x="270" y="20" width="250" height="250" rx="8" stroke="#1f5fbf" stroke-width="2"/>
+        <rect x="290" y="60" width="210" height="34" rx="4"/>
+        <rect x="290" y="104" width="100" height="34" rx="4"/>
+        <rect x="400" y="104" width="100" height="34" rx="4"/>
+        <rect x="290" y="190" width="210" height="44" rx="4"/>
+        <rect x="620" y="30" width="230" height="60" rx="6"/>
+        <rect x="620" y="190" width="230" height="60" rx="6"/>
+      </g>
+      <g fill="currentColor" font-size="13" text-anchor="middle">
+        <text x="105" y="56" font-weight="600">GitHub Actions</text>
+        <text x="105" y="74" font-size="11">CI on PR · CD on main</text>
+        <text x="105" y="216" font-weight="600">GHCR</text>
+        <text x="105" y="234" font-size="11">image tagged by SHA</text>
+        <text x="395" y="44" font-weight="600">Hostinger VPS (option A)</text>
+        <text x="395" y="82" class="mono" font-size="12">caddy · TLS</text>
+        <text x="340" y="126" class="mono" font-size="12">api</text>
+        <text x="450" y="126" class="mono" font-size="12">worker ×N</text>
+        <text x="395" y="210" class="mono" font-size="12">postgres · rabbitmq · relay</text>
+        <text x="395" y="226" font-size="11">internal network, not public</text>
+        <text x="735" y="56" font-weight="600">Cloudflare</text>
+        <text x="735" y="74" font-size="11">DNS · proxy · Pages (Angular)</text>
+        <text x="735" y="216" font-weight="600">Off-site backups</text>
+        <text x="735" y="234" font-size="11">nightly pg_dump, tested restore</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#ar3)">
+        <path d="M105,90 L105,188"/>
+        <path d="M190,60 L288,76"/>
+        <path d="M618,60 L502,76"/>
+        <path d="M395,138 L395,188"/>
+        <path d="M502,212 L618,220"/>
+        <path d="M190,40 C350,-5 560,-5 640,28"/>
+      </g>
+      <g fill="currentColor" font-size="11">
+        <text x="112" y="145">push image</text>
+        <text x="198" y="56">SSH: pull,</text>
+        <text x="198" y="70">migrate, up</text>
+        <text x="520" y="56">api.&lt;domain&gt;</text>
+        <text x="520" y="200">pg_dump</text>
+        <text x="400" y="10" text-anchor="middle">wrangler: deploy frontend → app.&lt;domain&gt;</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Option A keeps Postgres on the same host as the api and worker, so queries never cross the internet, and leaves full Docker control for the Phase 8 sandbox. Option B′ swaps the VPS box for Render web, worker and Render Postgres in one region.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>CI:</strong> ruff, mypy, pytest with Postgres, Docker build, dependency audit. Angular lint, test and build are added in Phase 9.</li>
+    <li><strong>CD:</strong> the same image SHA goes to staging, then to production after a manual approval in the GitHub Environment. Migrations follow expand → migrate → contract so a rollback is just a redeploy of the previous image.</li>
+    <li><strong>Secrets:</strong> CI holds only deploy credentials. Runtime secrets (App private key, provider keys) exist only on the server.</li>
+    <li><strong>Domains:</strong> <code>app.&lt;domain&gt;</code> and <code>api.&lt;domain&gt;</code> are same-site, so auth uses a <code>SameSite=Lax</code> cookie plus a CSRF token, and CORS allows exactly the app origin.</li>
+    <li><strong>Portability:</strong> all config comes from the environment, one image runs <code>api</code>, <code>worker</code> or <code>migrate</code>, and the deploy job is chosen by <code>DEPLOY_TARGET</code> (<code>vps-ssh</code> now). Only standard Postgres features are used, and the frontend reads the API URL at build time.</li>
+    <li><strong>Rejected:</strong> Render compute with a Hostinger database. Every query would cross the internet, Postgres would be exposed publicly, there would be two failure domains, and the database would still be self-managed.</li>
+  </ul>
+</section>
+
+<section id="roadmap">
+  <h2>Roadmap</h2>
+  <p>The critical path is phases 1 → 6. After Phase 6 the product is useful on the owner's repositories. Phases 7–9 can be reordered.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Phase</th><th>Objective</th><th>Excluded</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td class="n">0</td><td>ADRs, this record, verified platform facts, working agreements</td><td>Code</td><td><span class="badge s-implemented">Complete</span></td></tr>
+      <tr><td class="n">1</td><td>uv project, settings, logging, SQLAlchemy and Alembic, FastAPI factory, <code>/healthz</code> and <code>/readyz</code>, Compose, GitHub Actions CI</td><td>Domain tables</td><td><span class="badge s-inprogress">In progress</span></td></tr>
+      <tr><td class="n">2</td><td>GitHub App, tokens, HMAC, dedup, installation and PR sync, bot filter, first staging deploy</td><td>Reviewing, production</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">3</td><td>RabbitMQ + Dramatiq, outbox relay, run leases and fencing, run and stage states, supersession, cancellation, stub stages, minimal check run</td><td>AI</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">4</td><td>Diff parsing, eligible lines, filters, language detection, <code>.ai-review.yml</code>, context builder</td><td>LLM</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">5</td><td>LLM port and 2 adapters, structured output, budgets, cost, validator, check run and inline comments, eval harness v0</td><td>Critic, cross-commit lifecycle</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">6</td><td>Fingerprints, matching, lifecycle, comment reconciliation, manual triggers, reconciliation sweep</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">7</td><td>Critic modes, level profiles, routing, partial reporting, critic eval</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">8</td><td>Tool registry, sandboxed analyzer, ruff, semgrep, gitleaks, osv-scanner</td><td>Type checkers, installs</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">9</td><td><code>/api/v1</code>, OpenAPI client, GitHub OAuth, Angular MVP, audit writer</td><td>Charts, settings editing</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">10</td><td>OpenTelemetry, rate limiting, RLS evaluation, security review, injection evals, load test, retention, uninstall purge</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">11</td><td>Policy engine, required-check gate, human-confirmed approval</td><td>Automatic approval</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">12</td><td>Email adapter, preferences, dedup, alerts</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">13</td><td>Production, backups and restore drill, rollback runbook, docs, onboarding, disclosure policy, license, private beta</td><td>Billing</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3>Phase 0 tasks</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td class="n">0</td><td>Create and publish this living record</td><td class="mono">docs/project-artifact.html</td><td><span class="badge s-implemented">Done</span></td></tr>
+      <tr><td class="n">1</td><td>Record the owner's decisions on ★ items and C1–C5</td><td class="mono">docs/decisions-log.md</td><td><span class="badge s-implemented">Done: all answered</span></td></tr>
+      <tr><td class="n">2</td><td>Write the ADRs</td><td class="mono">docs/adr/0000–0020</td><td><span class="badge s-implemented">Done</span></td></tr>
+      <tr><td class="n">3</td><td>Complete this record with answers, ADR links and facts</td><td class="mono">docs/project-artifact.html</td><td><span class="badge s-implemented">Updated with all answers</span></td></tr>
+      <tr><td class="n">4</td><td>GitHub API fact-check</td><td>Platform facts section</td><td><span class="badge s-implemented">Done: 6 confirmed, 1 unresolved, 3 deferred</span></td></tr>
+      <tr><td class="n">5</td><td>Working agreements</td><td class="mono">CLAUDE.md, README.md</td><td><span class="badge s-implemented">Done</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="phase1">
+  <h2>Phase 1 plan: foundation and CI</h2>
+  <p><span class="badge s-approved">Approved 2026-11-27</span> <span class="badge s-inprogress">Tasks 1–5 done locally · CI not yet run</span> The goal is a runnable, tested, CI-checked skeleton that connects to Postgres and contains no domain logic. Every later phase builds on it.</p>
+  <h3>Concepts taught before starting</h3>
+  <ul>
+    <li>Python packaging with uv, <code>pyproject.toml</code> and the <code>src/</code> layout.</li>
+    <li>Configuration from the environment: pydantic-settings and secret types.</li>
+    <li>The FastAPI app factory and lifespan.</li>
+    <li>The SQLAlchemy engine, connection pool, session and transaction scope.</li>
+    <li>Alembic migrations.</li>
+    <li>Liveness versus readiness checks.</li>
+    <li>Structured logging with request IDs.</li>
+    <li>Multi-stage Docker images and Compose.</li>
+    <li>A CI pipeline, and testing against real Postgres with testcontainers.</li>
+  </ul>
+  <h3>Prerequisites on the dev machine</h3>
+  <p>Checked on 2026-11-27: <span class="badge s-verified">Ready</span> uv 0.13.10, Docker 29.9.3 with the daemon running, and Python 3.13.0 through the <code>py</code> launcher. Terminals opened before the install need restarting to pick up the new PATH.</p>
+  <h3>Tasks</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1 ✓</td><td>Project skeleton and tooling <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">pyproject.toml, uv.lock, .python-version, .gitignore, src/review_agent/__init__.py</td><td><code>uv sync</code> works; <code>ruff check</code>, <code>ruff format --check</code> and <code>mypy --strict src</code> pass.</td></tr>
+      <tr><td class="n">2 ✓</td><td>Settings and structured logging <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/settings.py, log.py (renamed from logging.py to avoid shadowing the stdlib), .env.example; tests/unit/test_settings.py, test_log.py</td><td>Startup fails clearly when <code>DATABASE_URL</code> is missing. Secrets are <code>SecretStr</code> and never appear in logs (tests prove redaction). The request-ID mechanism is built and tested; HTTP middleware wiring moves to Task 4.</td></tr>
+      <tr><td class="n">3 ✓</td><td>Database layer and Alembic baseline <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/db/engine.py, base.py; alembic.ini; migrations/env.py, script.py.mako, versions/…_0001_baseline.py; tests/integration/*, tests/unit/test_db_base.py</td><td>Integration tests on real Postgres: <code>alembic upgrade head</code> succeeds; the transaction helper commits on success and rolls back on an exception. Constraints get a naming convention.</td></tr>
+      <tr><td class="n">4 ✓</td><td>App factory and health endpoints <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/main.py (factory, lifespan, request-context middleware), health.py; tests/unit/test_app.py, tests/integration/test_health.py, tests/conftest.py</td><td><code>/healthz</code> returns 200 without touching the DB. <code>/readyz</code> returns 200 when the DB is reachable and 503 within about 2 seconds when it isn't.</td></tr>
+      <tr><td class="n">5 ✓</td><td>Docker, Compose and CI <span class="badge s-verified">Local checks pass</span> <span class="badge s-discuss">CI not yet run</span></td><td class="mono">Dockerfile, .dockerignore, compose.yaml, .github/workflows/ci.yml</td><td>A non-root image runs <code>api</code> or <code>migrate</code>. <code>docker compose up</code> gives <code>/readyz</code> 200. CI runs lint, format, types, tests and the image build on every PR.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Explicitly excluded</h3>
+  <p>Domain tables, GitHub integration, workers, RabbitMQ (Phase 3), deployment and CD (Phase 2), Angular (Phase 9), import-linter contracts (added once the modules exist).</p>
+  <h3>Risks</h3>
+  <p>Windows tooling differences: scripts must work in Git Bash and CI Linux. Testcontainers needs a running Docker daemon locally and in CI. GitHub-hosted Ubuntu runners provide one.</p>
+</section>
+
+<section id="learning">
+  <h2>Learning notes</h2>
+  <p>Every concept taught during the build, in the order it was taught. Each entry gives a simple explanation, a deeper one, and where the concept shows up in this project. New entries are added in the same step a concept is taught.</p>
+
+  <h3>Phase 0 · Architecture</h3>
+  <details><summary>Architecture Decision Records (ADRs)</summary><dl>
+    <dt>Simple</dt><dd>A short document recording one decision: the problem, what was chosen, the options rejected, and the consequences.</dd>
+    <dt>Deeper</dt><dd>Code shows <em>what</em> the system does. ADRs keep <em>why</em>, which is the part that gets lost. Six months later, "why didn't we use Celery?" has a written answer, and a new constraint can be checked against the original reasoning instead of re-arguing from memory. ADRs are never edited into a different decision; a new ADR supersedes the old one, so the history stays honest.</dd>
+    <dt>In this project</dt><dd><code>docs/adr/0001…0020</code>. ADR-0005 shows superseding: the Postgres jobs table proposal was replaced by the broker-and-outbox decision, and the ADR records both.</dd>
+  </dl></details>
+  <details><summary>Modular monolith</summary><dl>
+    <dt>Simple</dt><dd>One application and one deployment, split inside into modules with clear jobs and strict rules about who may call whom.</dd>
+    <dt>Deeper</dt><dd>Microservices give separation, but every boundary becomes a network call with latency, partial failure and no shared transactions. A modular monolith keeps the separation, which you enforce with conventions and an import-linter, while keeping single-database transactions and simple deploys. If one module ever needs independent scaling or isolation, a clean boundary makes it cheap to extract.</dd>
+    <dt>In this project</dt><dd>One image runs as <code>api</code> or <code>worker</code>. Only <code>github/</code> calls GitHub and only <code>llm/</code> calls model providers (ADR-0001). The analyzer sandbox is the first separately isolated piece, for security reasons rather than scale.</dd>
+  </dl></details>
+  <details><summary>Idempotency</summary><dl>
+    <dt>Simple</dt><dd>Doing the same thing twice has the same effect as doing it once.</dd>
+    <dt>Deeper</dt><dd>Distributed systems deliver things <em>at least once</em>, not exactly once: GitHub can resend a webhook, a broker can redeliver a message, a worker can crash after doing work but before recording it. Instead of trying to prevent duplicates, which is impossible, you make processing safe to repeat. The tools are unique keys checked by the database, conditional updates, and reconciling against current state instead of blindly appending.</dd>
+    <dt>In this project</dt><dd><code>UNIQUE(delivery_id)</code> on webhook deliveries, a unique idempotency key per run, run leases that make a duplicate message a no-op, and finding fingerprints so the same issue isn't commented twice.</dd>
+  </dl></details>
+  <details><summary>Bounded workflow vs. autonomous agent</summary><dl>
+    <dt>Simple</dt><dd>Code decides the steps. The AI only gives its judgement inside a step, and never decides what happens next or performs actions.</dd>
+    <dt>Deeper</dt><dd>An unbounded agent loop (the model calls tools until it decides to stop) is hard to test, hard to cost-limit, and dangerous when the input is untrusted code that can contain prompt injection. A fixed pipeline of stages, with structured model output that code validates, keeps cost, latency and behavior predictable. The "agentic" part is deliberately narrow: deciding which findings exist and how severe they are, plus at most a small read-only tool loop in Deep mode.</dd>
+    <dt>In this project</dt><dd>The stage pipeline (ADR-0006), the critic's single batched call with no loops (ADR-0010), and the rule that the LLM returns data while application code performs every GitHub action.</dd>
+  </dl></details>
+
+  <h3>Decision discussions</h3>
+  <details><summary>Postgres queue vs. Redis/RabbitMQ, and the transactional outbox</summary><dl>
+    <dt>Simple</dt><dd>When a webhook arrives we must both save the review run <em>and</em> schedule the job. If those are two separate writes, a crash between them loses one.</dd>
+    <dt>Deeper</dt><dd>Redis and RabbitMQ usually fill the same role, as the broker. With a separate broker:
+      <ul>
+        <li><strong>Two writes that can disagree.</strong> The database write and the broker publish can't share a transaction, so a crash can leave a run with no job, or a job for a run that was rolled back.</li>
+        <li><strong>Long jobs fight acknowledgement rules.</strong> Brokers redeliver a message if the consumer goes quiet past a timeout, which causes duplicate multi-minute reviews.</li>
+        <li><strong>More services to operate.</strong> Each needs patching, monitoring and backups.</li>
+      </ul>
+      The <strong>transactional outbox</strong> fixes the first problem. The run and an outbox row are written in one database transaction. A relay process later publishes outbox rows to the broker and marks them sent. Delivery is therefore at-least-once, so consumers must be idempotent.</dd>
+    <dt>In this project</dt><dd>The owner chose RabbitMQ + Dramatiq with an outbox (ADR-0005):
+      <ol>
+        <li>The webhook saves the run and an <code>outbox_messages</code> row together.</li>
+        <li><code>outbox-relay</code> publishes with publisher confirms.</li>
+        <li>A worker takes the run's lease in Postgres before working, and ignores duplicates.</li>
+        <li>A dead-letter queue and a recovery sweep handle exhausted retries.</li>
+      </ol></dd>
+  </dl></details>
+  <details><summary>Sync vs. async database access</summary><dl>
+    <dt>Simple</dt><dd>Async lets one process wait on many slow things at once. That only helps when a process has many things waiting at the same time.</dd>
+    <dt>Deeper</dt><dd>Async pays off for servers handling thousands of concurrent, mostly-idle requests. Here the slow part is each LLM call (seconds) at low volume, and adding worker processes gives the same throughput. Async SQLAlchemy has real costs: lazy loading raises <code>MissingGreenlet</code> instead of querying, one accidental blocking call freezes every task in the process, and event loops and async fixtures add concepts. Parallel calls within a run can use a thread pool, and async can be adopted module by module later.</dd>
+    <dt>In this project</dt><dd>ADR-0004: sync SQLAlchemy, with FastAPI running sync endpoints in its threadpool, and workers scaled by process count.</dd>
+  </dl></details>
+
+  <h3>Phase 1 · Task 1: packaging and tooling</h3>
+  <details><summary><code>pyproject.toml</code></summary><dl>
+    <dt>Simple</dt><dd>One file that says what the project is, which Python it needs, what it depends on, and how each tool is configured.</dd>
+    <dt>Deeper</dt><dd>It replaces <code>setup.py</code>, <code>requirements.txt</code> and scattered tool configs with one standard (PEP 621). <code>[project]</code> lists runtime dependencies, which are what production installs. <code>[dependency-groups]</code> lists dev-only tools that never ship. <code>[tool.*]</code> holds tool settings, so CI and laptops run identical rules.</dd>
+    <dt>In this project</dt><dd><a href="#files">pyproject.toml</a>: runtime dependencies are added only in the task that first uses them; dev tools are ruff, mypy, pytest and testcontainers.</dd>
+  </dl></details>
+  <details><summary>uv and the lockfile</summary><dl>
+    <dt>Simple</dt><dd>uv installs packages into an isolated <code>.venv</code> and records the exact versions that worked.</dd>
+    <dt>Deeper</dt><dd><code>pyproject.toml</code> says what you <em>accept</em> (<code>ruff&gt;=0.17</code>). <code>uv.lock</code> records exactly what you <em>got</em>: every transitive package, version and hash. Committing the lock gives reproducible installs across CI, Docker and laptops, and protects the supply chain: a package swapped on PyPI fails the hash check (threat T15). uv also installs the Python version itself, from <code>.python-version</code>.</dd>
+    <dt>In this project</dt><dd><code>uv.lock</code> is checked with <code>uv lock --check</code> in every VERIFY step. Python is pinned to 3.13.</dd>
+  </dl></details>
+  <details><summary>The <code>src/</code> layout</summary><dl>
+    <dt>Simple</dt><dd>The code lives in <code>src/review_agent/</code> instead of at the repo root.</dd>
+    <dt>Deeper</dt><dd>With a flat layout, tests can import the folder sitting in the current directory instead of the <em>installed</em> package. Tests pass while the built package is broken. <code>src/</code> forces tests to use the installed package, so packaging mistakes surface immediately.</dd>
+    <dt>In this project</dt><dd><code>src/review_agent/</code>, built with <code>uv_build</code>. <code>uv build</code> is part of the Task 1 verification.</dd>
+  </dl></details>
+  <details><summary>Linting, formatting and type checking</summary><dl>
+    <dt>Simple</dt><dd>Tools that read the code without running it, to catch mistakes and keep one style.</dd>
+    <dt>Deeper</dt><dd>
+      <ul>
+        <li><strong>ruff (lint)</strong> catches bugs and unsafe patterns: mutable defaults, <code>shell=True</code>, hard-coded passwords. Its docstring rules enforce the CLAUDE.md docstring rule mechanically.</li>
+        <li><strong>ruff (format)</strong> ends style debates.</li>
+        <li><strong>mypy strict</strong> proves type consistency, for example a function that can return <code>None</code> where a string is expected. Strict from day one is cheap; retrofitting it is painful.</li>
+      </ul>
+      Rules that only run on someone's laptop are suggestions; they must run in CI.</dd>
+    <dt>In this project</dt><dd>The ruff rule sets E, W, F, I, B, UP, SIM, S, N, D, PT, DTZ, T20, ERA and RUF; mypy strict over <code>src</code>, <code>tests</code> and <code>migrations</code>; any exception is narrow and commented.</dd>
+  </dl></details>
+
+  <h3>Phase 1 · Task 2: settings and logging</h3>
+  <details><summary>Configuration from the environment ("12-factor config")</summary><dl>
+    <dt>Simple</dt><dd>The code never contains passwords or addresses. It reads them from environment variables at startup, so the same code runs everywhere and only the variables change.</dd>
+    <dt>Deeper</dt><dd>This is what makes hosting portable: moving from the VPS to Render means setting <code>DATABASE_URL</code> differently, with no code change. pydantic-settings turns the environment into a typed, validated object:
+      <ul>
+        <li><strong>Fail fast:</strong> a missing or malformed value stops startup with a clear message.</li>
+        <li><strong>One reader:</strong> only one module reads the environment.</li>
+        <li><strong>Normalize host quirks:</strong> for example, <code>postgres://</code> becomes <code>postgresql+psycopg://</code>.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>src/review_agent/settings.py</code>: an immutable <code>Settings</code> object, and <code>.env.example</code> for local development.</dd>
+  </dl></details>
+  <details><summary>Secret types</summary><dl>
+    <dt>Simple</dt><dd><code>SecretStr</code> is a wrapper that prints as <code>**********</code>.</dd>
+    <dt>Deeper</dt><dd>Most secret leaks are accidental: <code>print(settings)</code>, an exception message, a debug log. <code>SecretStr</code> makes the safe path the default, because revealing the value requires calling <code>.get_secret_value()</code> deliberately. A subtle trap: validation errors normally echo the bad input, which would leak a malformed URL's password. <code>hide_input_in_errors=True</code> closes that hole.</dd>
+    <dt>In this project</dt><dd><code>database_url</code> is a <code>SecretStr</code>. A test asserts the password appears in neither <code>repr</code> nor validation errors.</dd>
+  </dl></details>
+  <details><summary>Structured logging</summary><dl>
+    <dt>Simple</dt><dd>Each log line is a JSON object with named fields instead of a free-text sentence.</dd>
+    <dt>Deeper</dt><dd>Machines can filter and aggregate JSON: "all errors for run X", "p95 duration of the primary stage". structlog builds the lines. The standard library's <code>logging</code>, which uvicorn and SQLAlchemy use, is routed through the same pipeline, so every line has one format and passes the same redaction. Logs go to stdout, where the container platform collects them.</dd>
+    <dt>In this project</dt><dd><code>src/review_agent/log.py</code>. <code>LOG_FORMAT=console</code> gives readable lines in development.</dd>
+  </dl></details>
+  <details><summary>Redaction as defense in depth</summary><dl>
+    <dt>Simple</dt><dd>A safety net that blanks out secrets that end up in logs by mistake.</dd>
+    <dt>Deeper</dt><dd>Two independent layers, because each alone misses cases:
+      <ul>
+        <li><strong>By key:</strong> fields like <code>api_key</code> or <code>Authorization</code> are replaced. Matching is precise, so <code>input_tokens</code> is kept for cost tracking.</li>
+        <li><strong>By pattern:</strong> GitHub tokens, <code>sk-</code> keys, Google keys, bearer tokens, PEM keys and URL passwords are scrubbed anywhere in text, tracebacks included.</li>
+      </ul>
+      It is a net, not permission. The rule remains: log IDs and plain fields, never secrets or whole objects.</dd>
+    <dt>In this project</dt><dd>The <code>redact_secrets</code> processor in <code>log.py</code>, 20 tests in <code>tests/unit/test_log.py</code>, and the known issue about objects logged as values.</dd>
+  </dl></details>
+  <details><summary>Request IDs, context variables and log injection</summary><dl>
+    <dt>Simple</dt><dd>Every request gets an ID that appears on every log line it causes, so you can pull up one request's whole story.</dd>
+    <dt>Deeper</dt><dd>Python's <code>contextvars</code> hold values per request or task, even under concurrency, so the ID doesn't have to be passed through every function. An inbound <code>X-Request-ID</code> header is trusted only if it is short and uses safe characters. Otherwise a new ID is generated. This blocks <strong>log injection</strong>: an attacker sending newlines or fake JSON in a header to forge log lines.</dd>
+    <dt>In this project</dt><dd><code>bind_request_id</code> and <code>clear_request_context</code> in <code>log.py</code>. The HTTP middleware that calls them comes in Task 4.</dd>
+  </dl></details>
+
+  <h3>Phase 1 · Task 3: database layer and migrations</h3>
+  <details><summary>Engine and connection pool</summary><dl>
+    <dt>Simple</dt><dd>The engine is the app's gateway to Postgres. It keeps a pool of open connections and lends them out, because opening a connection is slow.</dd>
+    <dt>Deeper</dt><dd>One engine per process, with a bounded pool, so a saturated database fails fast instead of queueing forever:
+      <ul>
+        <li><code>pool_pre_ping</code> tests a connection before lending it, so a database restart doesn't cause "server closed the connection" errors.</li>
+        <li><code>pool_recycle</code> retires connections before firewalls drop them.</li>
+        <li><code>connect_timeout</code> stops startup and readiness checks from hanging on an unreachable host.</li>
+        <li><code>statement_timeout</code> lets Postgres kill runaway queries before they hold locks for minutes.</li>
+        <li><code>application_name</code> labels our connections in <code>pg_stat_activity</code>.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>src/review_agent/db/engine.py</code>: pool size 5 plus 5 overflow, a 10 s wait, 30 min recycle, 5 s connect timeout, 30 s statement timeout (none for migrations). It's tested against real Postgres.</dd>
+  </dl></details>
+  <details><summary>Sessions and transaction scope</summary><dl>
+    <dt>Simple</dt><dd>A transaction is all-or-nothing: either every write in it happens, or none does. The session is the workspace for one transaction.</dd>
+    <dt>Deeper</dt><dd>Service functions own transactions, and routes and query helpers never commit. If small helpers committed on their own, a crash halfway through a multi-step change would leave half-done state: the exact bug the outbox exists to prevent. <code>expire_on_commit=False</code> keeps loaded values after commit, so returning objects doesn't trigger surprise queries.</dd>
+    <dt>In this project</dt><dd><code>transaction(session_factory)</code> commits when the block succeeds, and rolls back and re-raises when it doesn't. Tests prove both, including the rollback of two writes.</dd>
+  </dl></details>
+  <details><summary>Migrations with Alembic</summary><dl>
+    <dt>Simple</dt><dd>Numbered scripts that change the database structure, applied in the same order everywhere, so every environment has the same schema.</dd>
+    <dt>Deeper</dt><dd>
+      <ul>
+        <li>Alembic stores the current revision in <code>alembic_version</code>.</li>
+        <li>An empty baseline gives the history a starting point.</li>
+        <li><code>alembic check</code> fails when the models and the migrations disagree, which catches "forgot the migration".</li>
+        <li>Postgres supports transactional DDL, so a failed migration leaves the last good revision in place.</li>
+        <li>Future migrations follow expand → migrate → contract, so the previous app version keeps working during a deploy and a rollback stays possible.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>alembic.ini</code> (no URL stored), <code>migrations/env.py</code> (URL from Settings, JSON logging, one transaction per migration), baseline <code>0001</code>, and a round-trip test.</dd>
+  </dl></details>
+  <details><summary>Constraint naming conventions</summary><dl>
+    <dt>Simple</dt><dd>A rule that gives every index and constraint a predictable name.</dd>
+    <dt>Deeper</dt><dd>Left alone, Postgres invents names, and they can differ between environments. A migration that later drops or alters a constraint must know its exact name. A convention costs nothing on day one and is painful to retrofit.</dd>
+    <dt>In this project</dt><dd><code>NAMING_CONVENTION</code> in <code>db/base.py</code> produces names such as <code>uq_pull_requests_repository_id_number</code> and <code>fk_pull_requests_repository_id_repositories</code>. Unit tests check the generated names.</dd>
+  </dl></details>
+  <details><summary>Testing against a real database with testcontainers</summary><dl>
+    <dt>Simple</dt><dd>Tests start a throwaway Postgres in Docker, use it, and delete it.</dd>
+    <dt>Deeper</dt><dd>SQLite behaves differently from Postgres: no <code>SKIP LOCKED</code>, different locking, no <code>statement_timeout</code>. Tests that pass on it prove little about production. One container per test session keeps the suite fast (about 15 s once the image is cached). The tests fail rather than skip when Docker is missing, so a broken CI can't look green. <code>pytest -m "not integration"</code> is the deliberate opt-out.</dd>
+    <dt>In this project</dt><dd><code>tests/integration/conftest.py</code> runs <code>postgres:17-alpine</code>. Six integration tests cover transactions, timeouts and migrations.</dd>
+  </dl></details>
+
+  <h3>Phase 1 · Task 4: the web app and health endpoints</h3>
+  <details><summary>App factory</summary><dl>
+    <dt>Simple</dt><dd>A function, <code>create_app(settings)</code>, builds the app on demand instead of the app being created when the file is imported.</dd>
+    <dt>Deeper</dt><dd>Importing a module should never read the environment or open connections. A factory makes dependencies explicit and lets every test build its own app with its own settings, for example one pointing at an unreachable database. uvicorn runs factories directly with <code>--factory</code>.</dd>
+    <dt>In this project</dt><dd><code>src/review_agent/main.py</code>. Tests build apps for the development, production and test environments, and one with a broken database URL.</dd>
+  </dl></details>
+  <details><summary>Lifespan: startup and shutdown</summary><dl>
+    <dt>Simple</dt><dd>Code that runs once when the server starts and once when it stops.</dd>
+    <dt>Deeper</dt><dd>Startup configures logging and creates the engine, which is stored on <code>app.state</code>. Shutdown disposes the engine, so deploys don't leave abandoned connections in Postgres. The engine connects lazily, so the process starts even while the database is briefly down. Readiness reports that state rather than startup crashing.
+      <ul>
+        <li><strong>How "lazy" works:</strong> it is SQLAlchemy's default, not a flag. <code>create_engine</code> only parses the URL, loads the dialect and builds an <em>empty</em> pool, with no network traffic. A real connection opens the first time code asks the pool for one (<code>engine.connect()</code>, <code>engine.begin()</code>, or a session's first query). In our app that is <code>/readyz</code>; startup never asks.</li>
+        <li><strong>What still fails at startup, on purpose:</strong> configuration errors. A missing or non-Postgres <code>DATABASE_URL</code> fails settings validation, and a malformed URL or missing driver fails inside <code>create_engine</code>. "Database briefly down" means start and report not-ready; "configuration wrong" means refuse to start.</li>
+        <li><strong>Why not connect eagerly at startup:</strong> during a deploy or a Postgres restart, every API process would crash and be restarted in a loop until the database returned.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd>The <code>lifespan</code> function inside <code>create_app</code>. <code>TestClient</code> used as a context manager runs it in tests. The evidence for laziness: <code>tests/unit/test_app.py</code> starts the app against <code>127.0.0.1:1</code> (nothing listening), and startup and <code>/healthz</code> succeed while only <code>/readyz</code> reports 503.</dd>
+  </dl></details>
+  <details><summary>Liveness vs. readiness</summary><dl>
+    <dt>Simple</dt><dd><code>/healthz</code> asks "is the process alive?"; <code>/readyz</code> asks "can it do useful work right now?"</dd>
+    <dt>Deeper</dt><dd>Platforms react differently. A failed liveness check means <em>restart me</em>. A failed readiness check means <em>stop sending traffic, but don't kill me</em>. So liveness must never touch the database; otherwise one database outage restarts every API process in a loop.
+      <ul>
+        <li><strong>Bounded:</strong> readiness has a hard deadline (2 s). The check runs on a small dedicated thread pool, so we stop waiting at the deadline even though the connect timeout is 5 s.</li>
+        <li><strong>No details:</strong> neither endpoint returns error details, because health endpoints are often public and "connection refused to db.internal" is reconnaissance. Details go to the logs, by error type only.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>src/review_agent/health.py</code>: <code>database_is_ready</code> and <code>READINESS_TIMEOUT_S</code>. Tests cover a down DB (503, fast, no host in the body), a hanging engine (gives up at the deadline) and real Postgres (200).</dd>
+  </dl></details>
+  <details><summary>Pure ASGI middleware and request context</summary><dl>
+    <dt>Simple</dt><dd>Middleware wraps every request. Ours gives it an ID, adds the ID to the response, logs one summary line, and cleans up afterwards.</dd>
+    <dt>Deeper</dt><dd>Starlette's convenient <code>BaseHTTPMiddleware</code> has known problems with context variables and streaming responses. A plain ASGI middleware (a class with <code>async __call__(scope, receive, send)</code>) avoids them.
+      <ul>
+        <li>The summary line logs the path <em>without</em> the query string, because query strings often carry tokens.</li>
+        <li>Sync endpoints run in a threadpool, and the request context is copied into that thread, so endpoint log lines carry the request ID.</li>
+        <li>The context is cleared in a <code>finally</code> block, so nothing leaks into the next request on the same worker.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>RequestContextMiddleware</code> in <code>main.py</code>, with tests for generated, reused and unsafe IDs, shared IDs across log lines, and no query string in logs.</dd>
+  </dl></details>
+  <details><summary>Not publishing API docs outside development</summary><dl>
+    <dt>Simple</dt><dd>FastAPI's interactive docs page is turned on only on a developer's machine.</dd>
+    <dt>Deeper</dt><dd><code>/docs</code> and <code>/openapi.json</code> describe every endpoint. Locally that's handy; on a public server it's a free map for attackers. The Angular client (Phase 9) is generated from the schema at build time, so nothing needs a public endpoint.</dd>
+    <dt>In this project</dt><dd><code>docs_url</code> and <code>openapi_url</code> are set only when <code>APP_ENV=development</code>, and tests check both sides.</dd>
+  </dl></details>
+  <details><summary>Debugging lesson: a handler that holds a stale stream</summary><dl>
+    <dt>Simple</dt><dd>Two tests saw no log lines, even though the app was logging.</dd>
+    <dt>Deeper</dt><dd><code>StreamHandler(sys.stdout)</code> stores the stdout <em>object</em> that existed at configuration time. pytest swaps stdout between test phases, so the handler kept writing to an old stream, and at teardown to a closed one. The first fix, reordering fixtures, treated the symptom. The real fix was to make the handler look up <code>sys.stdout</code> on every write. The general lesson: when a fix depends on ordering, look for the hidden state the order is protecting.</dd>
+    <dt>In this project</dt><dd><code>_CurrentStdout</code> in <code>log.py</code>, with a regression test that replaces stdout after configuring logging.</dd>
+  </dl></details>
+  <details><summary>Q&amp;A: is the lifespan the right place to create the engine, when some endpoints never use the database?</summary><dl>
+    <dt>Simple</dt><dd>Yes. Creating the engine costs almost nothing and opens no connections, so endpoints that never ask for one pay nothing.</dd>
+    <dt>Deeper</dt><dd>One engine per process with a clear owner gives clean disposal at shutdown, no import-time side effects, and per-test control. For endpoints that don't need the database, the right granularity is the <em>session</em>: endpoints that need the database ask for one per request (Phase 2); others never do.
+      <ul>
+        <li><strong>A lazy singleton</strong> needs locking and disposal tracking for no gain.</li>
+        <li><strong>A module global</strong> creates import-time side effects.</li>
+        <li><strong>A separate process</strong> is worth it only for a genuinely separate service.</li>
+      </ul>
+      The real trade-off is readiness: <code>/readyz</code> is process-wide, so a database outage takes every endpoint in that process out of rotation. That's correct for us, because webhooks must persist before replying. Endpoints that must survive a database outage belong in their own process with their own readiness check.</dd>
+    <dt>In this project</dt><dd>Composition is per process: the API and the worker (Phase 3) each create an engine at startup, and the analyzer sandbox (Phase 8) creates none, since it must hold no database credentials.</dd>
+  </dl></details>
+
+  <h3>Phase 1 · Task 5: containers, Compose and CI</h3>
+  <details><summary>Images, layers and the build cache</summary><dl>
+    <dt>Simple</dt><dd>An image is a frozen, portable filesystem with the app and everything it needs; a container is a running copy of it.</dd>
+    <dt>Deeper</dt><dd>Each instruction produces a layer, and unchanged layers are reused. Order matters: copy <code>pyproject.toml</code> and <code>uv.lock</code>, install dependencies, and only then copy the source, so code edits rebuild in seconds. <code>uv sync --locked</code> fails on a stale lockfile, so images are reproducible. Base images are pinned by <em>digest</em>, not only by tag, because tags can move.</dd>
+    <dt>In this project</dt><dd><code>Dockerfile</code>: the dependency layer comes before <code>COPY src</code>, cache mounts for uv, and digests pinned for <code>python:3.13-slim</code>, the uv image and <code>postgres:17-alpine</code>.</dd>
+  </dl></details>
+  <details><summary>Multi-stage builds</summary><dl>
+    <dt>Simple</dt><dd>Build in a "workshop" image, then copy only the finished product into a clean "shipping" image.</dd>
+    <dt>Deeper</dt><dd>The build stage has uv, caches and the source tree. The runtime stage receives only the virtual environment (the project installed non-editable), <code>alembic.ini</code> and <code>migrations/</code>. Fewer files means fewer vulnerable packages, and nothing for an attacker to build with. Both stages use the same base image, so the virtual environment's Python paths stay valid.</dd>
+    <dt>In this project</dt><dd><code>build</code> and <code>runtime</code> stages. Verified: the runtime image has no uv, no <code>src/</code> and no tests, at 250 MB.</dd>
+  </dl></details>
+  <details><summary>Running as a non-root user</summary><dl>
+    <dt>Simple</dt><dd>The app runs as an ordinary user, not the administrator.</dd>
+    <dt>Deeper</dt><dd>If the app is ever exploited, root inside the container makes escaping the container or tampering with mounts easier. A fixed UID with no home directory or shell limits the damage, which matters more for a product that processes untrusted input.</dd>
+    <dt>In this project</dt><dd>User <code>app</code>, UID 10001, set with <code>USER app</code>. Checked locally (<code>uid=10001(app)</code>), and CI checks it too.</dd>
+  </dl></details>
+  <details><summary>One image, several commands; migrations as a one-off step</summary><dl>
+    <dt>Simple</dt><dd>The same image runs either the API or the migrations, depending on the command.</dd>
+    <dt>Deeper</dt><dd>Build once and promote the same image SHA from CI to staging to production. Migrations run in a separate one-off container <em>before</em> the API, never inside API startup: several replicas would race to migrate, and a failed migration should stop a deploy, not crash-loop the API. Compose enforces the order: postgres <code>service_healthy</code>, then migrate <code>service_completed_successfully</code>, then api.</dd>
+    <dt>In this project</dt><dd>The default <code>CMD</code> is uvicorn. The <code>migrate</code> service overrides it with <code>alembic upgrade head</code>. The worker role is added in Phase 3.</dd>
+  </dl></details>
+  <details><summary>Compose for local development</summary><dl>
+    <dt>Simple</dt><dd>One file describes the local stack, and <code>docker compose up --build --wait</code> starts all of it.</dd>
+    <dt>Deeper</dt><dd>Health checks make <code>--wait</code> meaningful: Compose returns only when every service is healthy, and CI depends on that. Published ports bind to <code>127.0.0.1</code>, so the database isn't exposed to your network. Host ports are variables because a developer machine may already use 5432; containers always talk on 5432 internally.</dd>
+    <dt>In this project</dt><dd><code>compose.yaml</code>: postgres, migrate and api. The api health check uses Python's <code>urllib</code>, because the slim image has no curl. <code>POSTGRES_HOST_PORT</code> and <code>API_HOST_PORT</code> are configurable.</dd>
+  </dl></details>
+  <details><summary>Debugging lesson: the access log that came back</summary><dl>
+    <dt>Simple</dt><dd>We turned uvicorn's access log off, but it kept logging, because of our own change.</dd>
+    <dt>Deeper</dt><dd>uvicorn decides whether to write access lines by calling <code>hasHandlers()</code> on its access logger, and that call also checks <em>ancestor</em> loggers. When we made uvicorn's loggers propagate to our root handler, the access logger appeared to have handlers again, so <code>--no-access-log</code> was silently overridden. That would have logged full request lines, query strings included. The fix: the server loggers propagate, but the access logger has no handlers and no propagation. The lesson: verify security properties on the real running process, not only in unit tests, because the unit tests passed while the container leaked.</dd>
+    <dt>In this project</dt><dd><code>configure_logging</code> in <code>log.py</code>; the test <code>test_uvicorn_access_log_stays_disabled</code>; a container check showing 0 access lines and 0 leaked query values.</dd>
+  </dl></details>
+  <details><summary>CI with GitHub Actions, and its supply chain</summary><dl>
+    <dt>Simple</dt><dd>On every PR, GitHub runs the same checks we run locally. Red means don't merge.</dd>
+    <dt>Deeper</dt><dd>Actions are third-party code running with access to your repository.
+      <ul>
+        <li><strong>Pin to commit SHAs, not tags.</strong> Tags can be moved to malicious code. For annotated tags, pin the commit the tag points to, not the tag object.</li>
+        <li><strong>Least privilege:</strong> <code>permissions: contents: read</code>, and <code>persist-credentials: false</code>.</li>
+        <li><strong>Cancel superseded runs</strong> with <code>concurrency</code>.</li>
+        <li><strong>Prove acceptance instead of asserting it:</strong> CI builds the image, starts Compose and requires <code>/readyz</code> to answer exactly <code>ready</code>.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>.github/workflows/ci.yml</code>: a <code>checks</code> job (lock, ruff, format, mypy, pytest with Docker) and an <code>image</code> job (Compose smoke test, uid check). Pinned to <code>actions/checkout</code> v7.0.1 and <code>astral-sh/setup-uv</code> v10.4.0 by SHA.</dd>
+  </dl></details>
+</section>
+
+<section id="files">
+  <h2>File structure</h2>
+  <p>This is the planned structure. Files are created only in the phase that needs them, and each Python module carries a docstring stating what it owns and what it doesn't. <span class="badge s-proposed">Proposed</span></p>
+<pre>pyproject.toml · uv.lock · Dockerfile · compose.yaml · alembic.ini · CLAUDE.md
+.github/workflows/      ci.yml, deploy.yml
+docs/                   project-artifact.html, decisions-log.md, adr/
+migrations/             alembic env + versions
+src/review_agent/
+  main.py               app factory (api process)
+  settings.py           typed settings from env
+  log.py                structlog config, redaction, request-ID context
+  main.py               app factory, lifespan, request-context middleware
+  health.py             /healthz (liveness), /readyz (bounded DB check)
+  db/                   engine, session, declarative base
+  webhooks/             signature check, intake service
+  github/               app auth, client, publisher, reconcile
+  runs/                 models, state machine, outbox + relay, Dramatiq actors
+  config/               .ai-review.yml schema, resolver
+  scope/                diff parser, eligible lines, filters
+  context/              builder, token budget
+  llm/                  port, adapters, registry, pricing
+  review/               primary, critic, schemas, prompts/
+  findings/             validation, fingerprint, matching, lifecycle
+  analysis/             tool registry, sandbox runner, adapters   (Phase 8)
+  policy/               pure gate rules
+  audit/                append-only event writer
+  api/                  /api/v1 for the dashboard                 (Phase 9)
+frontend/               Angular workspace                         (Phase 9)
+tests/                  unit/, integration/, evals/</pre>
+</section>
+
+<section id="facts">
+  <h2>Platform facts</h2>
+  <p>Checked against GitHub's official documentation on 2026-11-26. Claims that docs don't settle are tested against the dev GitHub App in the phase that needs them.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Claim</th><th>Result</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>A review comment's <code>line</code> is a line in the PR diff, and is required unless <code>subject_type: file</code> is used for a file-level comment</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/pulls/comments">REST: review comments</a></td></tr>
+      <tr><td>Check runs accept at most 50 annotations per request (more are appended via updates); <code>summary</code> and <code>text</code> are capped at 65,535 characters</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/checks/runs">REST: check runs</a></td></tr>
+      <tr><td>GitHub does not redeliver failed webhook deliveries automatically</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries">Handling failed deliveries</a></td></tr>
+      <tr><td>Receivers must return 2xx within 10 seconds, or the delivery is recorded as failed</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks">Webhook best practices</a></td></tr>
+      <tr><td>Installation access tokens expire one hour after creation</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/apps/apps">REST: GitHub Apps</a></td></tr>
+      <tr><td>The check runs and check suites API is only available to GitHub Apps</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/deciding-when-to-build-a-github-app">Deciding when to build a GitHub App</a></td></tr>
+      <tr><td>Approvals from a GitHub App count toward required approving reviews</td><td><span class="badge s-discuss">Unresolved</span></td><td>Community sources conflict. Test with the dev App before Phase 11.</td></tr>
+      <tr><td><code>resolveReviewThread</code> works for an App with Pull requests: write</td><td><span class="badge s-deferred">Deferred</span></td><td>Test in Phase 6</td></tr>
+      <tr><td>PR conversation comments need only Pull requests: write, not Issues: write</td><td><span class="badge s-deferred">Deferred</span></td><td>Test in Phase 5</td></tr>
+      <tr><td><code>issue_comment</code> events on PRs are delivered with the Pull requests permission</td><td><span class="badge s-deferred">Deferred</span></td><td>Test in Phase 6</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="verification">
+  <h2>Verification results</h2>
+  <p>Results from each VERIFY step, with the date and the exact commands. Windows 11, Python 3.13.0, uv 0.13.10.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Date</th><th>Scope</th><th>Command</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 1</td><td class="mono">uv lock --check</td><td><span class="badge s-verified">Pass</span> 14 packages resolved</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 1</td><td class="mono">uv run ruff check</td><td><span class="badge s-verified">Pass</span> All checks passed</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 1</td><td class="mono">uv run ruff format --check</td><td><span class="badge s-verified">Pass</span> Nothing to reformat</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 1</td><td class="mono">uv run mypy (strict)</td><td><span class="badge s-verified">Pass</span> No issues in 1 source file. The first run failed because the config listed a missing <code>tests/</code> folder; fixed by checking only <code>src</code> until tests exist.</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 1</td><td class="mono">uv build</td><td><span class="badge s-verified">Pass</span> sdist and wheel built</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 1</td><td class="mono">uv run pytest</td><td><span class="badge s-deferred">Exit 5: no tests yet</span> Expected; the first tests arrive in Task 2</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 2</td><td class="mono">uv run pytest</td><td><span class="badge s-verified">Pass</span> 30 passed (10 settings, 20 logging and redaction)</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">uv run pytest · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 56 passed (new: quiet successful probes, uvicorn loggers routed, access log provably off)</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">docker compose up --build --wait</td><td><span class="badge s-verified">Pass</span> postgres healthy → migrate exited 0 (<code>alembic_version</code> = 0001) → api healthy. <code>/readyz</code> 200 <code>{"status":"ready","checks":{"database":"ok"}}</code> with <code>X-Request-ID</code>; <code>/healthz</code> 200; the API runs as <code>uid=10001(app)</code>; the runtime image (250 MB) has no uv, <code>src/</code> or tests. Run with <code>POSTGRES_HOST_PORT=55432</code>, because a local PostgreSQL service occupies 5432.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">log inspection on the running container</td><td><span class="badge s-verified">Pass after fix</span> The first run showed uvicorn access lines despite <code>--no-access-log</code>, caused by our propagation change. After the fix: 0 access lines, 0 leaked query-string secrets, successful probes silent, and a 404 logged with path only.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">docker compose config --quiet</td><td><span class="badge s-verified">Pass</span></td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">actionlint · GitHub Actions run</td><td><span class="badge s-deferred">Not run</span> Running the unpinned actionlint image with the repo mounted was blocked by the session's permission policy. The workflow first runs when the branch is pushed and a PR is opened.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 4</td><td class="mono">uv run pytest</td><td><span class="badge s-verified">Pass</span> 53 passed. New: <code>/healthz</code> 200 without the DB; <code>/readyz</code> 503 quickly with no details when the DB is down, and 200 on real Postgres; the readiness deadline stops at 0.2 s on a hanging engine; request ID generated, reused or replaced and echoed; endpoint and summary log lines share the ID; no query string in logs; no context leaks between requests; docs hidden outside development.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 4</td><td class="mono">ruff · format · mypy (22 files) · lock</td><td><span class="badge s-verified">Pass</span> The first runs found 2 failing tests and a mypy duplicate-<code>conftest</code> error. Root cause of the failures: the log handler held the stdout object from configuration time. Fixed in <code>log.py</code> (resolve stdout on every write, with a regression test), plus test packages for mypy.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 3</td><td class="mono">uv run pytest</td><td><span class="badge s-verified">Pass</span> 39 passed: 6 integration tests on a real <code>postgres:17-alpine</code> container (commit, rollback, statement timeout, application name, migration upgrade → check → downgrade) plus 33 unit tests. <code>-m "not integration"</code> runs 33 without Docker.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 3</td><td class="mono">ruff check · ruff format --check · mypy (strict, src + tests + migrations)</td><td><span class="badge s-verified">Pass</span> The first run found a multi-statement <code>pytest.raises</code> block, import order, a TypedDict key, and untyped SQLAlchemy calls. All fixed; one narrow, commented <code>type: ignore</code> remains for SQLAlchemy's untyped dialect constructor.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 3</td><td class="mono">alembic upgrade head --sql</td><td><span class="badge s-verified">Pass</span> The CLI reads <code>DATABASE_URL</code> through Settings, generates the baseline SQL, and logs in JSON</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 · Task 2</td><td class="mono">ruff check · ruff format --check · mypy (strict, src + tests)</td><td><span class="badge s-verified">Pass</span> The first run had 1 lint finding (a fake secret in a test; S105/S106 now allowed in tests only), 1 formatting fix and 4 unnecessary <code>type: ignore</code> comments. All fixed, then everything passed.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="risks">
+  <h2>Risks &amp; known issues</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr><td>Noisy findings make users mute the bot</td><td>High</td><td>Noise budget, validator, critic, precision evals, feedback loop</td></tr>
+      <tr><td>Fingerprints drift, causing duplicate comments</td><td>High</td><td>Fuzzy matching, duplicate-rate metric, hidden markers in comments</td></tr>
+      <tr><td>Eval dataset effort is underestimated</td><td>High</td><td>Start small in Phase 5 and grow every phase</td></tr>
+      <tr><td>LLM cost per large PR exceeds expectations</td><td>Medium</td><td>Size caps, budgets, prompt caching, partial reviews</td></tr>
+      <tr><td>Sandbox escape when tools are added</td><td>Medium</td><td>Credential-free container, no network, gVisor, tools that don't execute code first</td></tr>
+      <tr><td>Self-managed VPS operations (patching, backups)</td><td>Medium</td><td>Unattended upgrades, firewall, tested restores, uptime checks</td></tr>
+      <tr><td>Duplicate or delayed messages (at-least-once delivery, relay lag)</td><td>Medium</td><td>Idempotent consumers via DB leases, fencing, crash and duplicate tests, relay lag metric</td></tr>
+      <tr><td>Postgres connection budget exhausted as processes scale (each process can open up to 10 connections; the server default is 100)</td><td>Low</td><td>Small pools per process; recheck the total before adding worker processes; a pooler such as PgBouncer only if needed</td></tr>
+      <tr><td>More services to run (RabbitMQ, relay)</td><td>Medium</td><td>Health checks, the RabbitMQ management UI, definitions exported to the repo</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Known issues</h3>
+  <ul>
+    <li><strong>Redaction coverage:</strong> strings, mappings and lists are scanned. Whole objects logged as values are rendered through their repr and are not scanned. Rule: log IDs and plain fields, never objects. <span class="badge s-proposed">Accepted limitation</span></li>
+    <li><strong>SQL parameters at DEBUG:</strong> a global DEBUG level would let <code>sqlalchemy.engine</code> log statement parameters. Task 3 pinned that logger to WARNING, and a test enforces it. Task 4 did the same for <code>httpx</code> and <code>httpcore</code>, which log full request URLs. <span class="badge s-verified">Fixed 2026-11-29</span></li>
+    <li><strong>Health-probe log noise:</strong> successful <code>/healthz</code> and <code>/readyz</code> probes now log at DEBUG, and failed probes at INFO. <span class="badge s-verified">Fixed 2026-11-29</span></li>
+    <li><strong>CI not yet run:</strong> <code>.github/workflows/ci.yml</code> has not executed or been linted. Phase 1 is complete only after a green run on a PR. <span class="badge s-discuss">Open</span></li>
+    <li><strong>Two plain-text startup lines:</strong> uvicorn prints "Started server process" and "Waiting for application startup" before the app configures logging. No sensitive content. A custom launcher could fix it later. <span class="badge s-proposed">Accepted</span></li>
+    <li><strong>Pinned digests and SHAs go stale:</strong> base images and actions are pinned and need deliberate updates. Add a dependency-update bot as a follow-up. <span class="badge s-proposed">Follow-up</span></li>
+    <li><strong>Local Python 3.13.0 vs. image 3.13.18:</strong> the lockfile is valid for both. Upgrading local Python keeps them closer. <span class="badge s-proposed">Recommended</span></li>
+    <li><strong>Port 5432 taken locally:</strong> a Windows PostgreSQL 17 service listens on 5432. Compose host ports are configurable (<code>POSTGRES_HOST_PORT</code>, <code>API_HOST_PORT</code>). <span class="badge s-verified">Handled</span></li>
+    <li><strong>httpx vs. httpx2:</strong> Starlette's test client now recommends <code>httpx2</code> (published from <code>github.com/pydantic/httpx2</code>, checked 2026-11-29). Currently only a deprecation warning. Decide in Phase 2, together with the GitHub HTTP client. <span class="badge s-deferred">Deferred to Phase 2</span></li>
+    <li><strong>Shutdown delay with a hung database:</strong> up to two readiness threads can wait up to the 5 s connect timeout, which can delay process exit by that much. <span class="badge s-proposed">Accepted</span></li>
+  </ul>
+</section>
+
+<section id="release">
+  <h2>Release checklist</h2>
+  <p>Target: private beta (Phase 13). Nothing is checked yet.</p>
+  <ul>
+    <li>☐ Tenant isolation tests pass</li>
+    <li>☐ Retention jobs and data purge on uninstall</li>
+    <li>☐ Privacy policy and provider data-retention stance published</li>
+    <li>☐ Security disclosure policy and license chosen</li>
+    <li>☐ Backups restored successfully in a drill</li>
+    <li>☐ Rollback runbook tested</li>
+    <li>☐ Eval precision at or above the agreed target</li>
+    <li>☐ Onboarding docs and a <code>.ai-review.yml</code> reference</li>
+  </ul>
+</section>
+
+<section id="changelog">
+  <h2>Changelog</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Date</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td class="n">2026-11-29</td><td>Task 5 done locally: a multi-stage, non-root, digest-pinned <code>Dockerfile</code>; <code>.dockerignore</code>; <code>compose.yaml</code> (postgres → migrate → api, health checks, localhost-only configurable ports); <code>ci.yml</code> (SHA-pinned actions, read-only token, checks job and Compose smoke-test job). The uvicorn access-log leak was found on the running container and fixed. Probe logs are quiet. 56 tests pass. Eight learning notes added (including the engine Q&amp;A). CI has not run yet; Phase 1 completes after a green PR run. Uncommitted.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Task 4 done locally: <code>create_app</code> factory with lifespan; <code>/healthz</code> and <code>/readyz</code> with a 2 s bounded DB check and no error details; pure-ASGI request-ID middleware with a summary line that omits the query string; API docs only in development; <code>httpx</code> and <code>httpcore</code> loggers pinned to WARNING; a log handler fix for replaced stdout. 53 tests pass. Six Task 4 learning notes added. Uncommitted.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Added <a href="#learning">Learning notes</a>, backfilled with 21 concepts taught so far (Phase 0, the two decision discussions, Phase 1 Tasks 1–3). The queue and sync explanations moved there from Open decisions. CLAUDE.md now requires notes to be written in the same step a concept is taught.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Task 3 done locally: an engine with a bounded pool, pre-ping, recycle, connect and statement timeouts and an application name; a session factory and the <code>transaction()</code> unit of work; <code>Base</code> with a naming convention; Alembic env wired to Settings and the JSON logging, plus an empty baseline <code>0001</code>; integration tests on real Postgres via testcontainers. The SQLAlchemy log-parameter issue is fixed. Uncommitted.</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Task 2 done locally: <code>settings.py</code> (typed, immutable, fail-fast, normalizes <code>postgres://</code> URLs, hides input in errors), <code>log.py</code> (one JSON pipeline for structlog and stdlib, key and pattern redaction, safe request IDs), <code>.env.example</code>, 30 unit tests. Two known issues recorded. Uncommitted.</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 approved. Task 1 done locally on <code>feature/phase-1-foundation</code>: <code>pyproject.toml</code> (ruff with docstring and security rules, mypy strict, pytest), <code>uv.lock</code>, <code>.python-version</code>, <code>.gitignore</code>, and the root package docstring. <code>.env.example</code> moved to Task 2. Uncommitted.</td></tr>
+      <tr><td class="n">2026-11-27</td><td>Phase 1 prerequisites checked: uv 0.13.10 and Docker 29.9.3 (daemon running) are installed.</td></tr>
+      <tr><td class="n">2026-11-26</td><td>RabbitMQ + Dramatiq confirmed by the owner. <strong>Phase 0 complete.</strong> Phase 1 plan added and waiting for approval. Found during a tooling check: uv and Docker are not installed on the dev machine.</td></tr>
+      <tr><td class="n">2026-11-26</td><td>The owner chose a message broker with a transactional outbox, replacing the Postgres jobs table, and sync DB access. ADR-0005 rewritten as <code>0005-broker-and-outbox.md</code>, with RabbitMQ + Dramatiq proposed. ADR-0003 updated. The data model replaces <code>jobs</code> with <code>outbox_messages</code> and run leases.</td></tr>
+      <tr><td class="n">2026-11-26</td><td>Recorded the owner's answers. Approved: tenancy, platform keys, no code execution, base-branch config, check-run gate, Python and TS/JS first, privacy stance due before the beta, hosting A kept portable, Anthropic first with configurable OpenAI, Gemini and other providers. Still open: queue and DB access, with the trade-offs added to Open decisions.</td></tr>
+      <tr><td class="n">2026-11-26</td><td>Added 20 ADRs in <code>docs/adr/</code>, the decisions log, <code>CLAUDE.md</code> working agreements and a README. Platform facts checked: 6 confirmed, bot-approval counting unresolved, 3 deferred to the phases that use them.</td></tr>
+      <tr><td class="n">2026-11-26</td><td>Record created from the Phase 0 architecture review. Angular (frontend) and GitHub Actions (CI/CD) recorded as approved. All other decisions are proposed or under discussion.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+</main>
+</div>

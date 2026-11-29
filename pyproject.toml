@@ -1,0 +1,81 @@
+[project]
+name = "review-agent"
+version = "0.1.0"
+description = "AI code review agent: a GitHub App that reviews pull requests."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "sqlalchemy>=2.1.9",
+    "structlog>=26.1.0",
+    "uvicorn>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "review_agent"
+
+# --- Ruff: lint + format ---------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle errors and warnings
+    "F",        # pyflakes: unused names, undefined names
+    "I",        # import sorting
+    "B",        # bugbear: likely bugs (mutable defaults, etc.)
+    "UP",       # pyupgrade: modern syntax for the target version
+    "SIM",      # simplifications
+    "S",        # bandit: security smells
+    "N",        # naming conventions
+    "D",        # docstrings: enforces the CLAUDE.md docstring rule
+    "PT",       # pytest style
+    "DTZ",      # timezone-naive datetimes
+    "T20",      # stray print() calls
+    "ERA",      # commented-out code
+    "RUF",      # ruff-specific checks
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: assert is the point; test functions are named by behaviour, not documented one by one;
+# redaction tests need fake secrets on purpose (S105/S106).
+"tests/**" = ["S101", "S105", "S106", "D100", "D101", "D102", "D103", "D104"]
+
+# --- mypy: static typing ----------------------------------------------------
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+files = ["src", "tests", "migrations"]
+plugins = ["pydantic.mypy"]
+
+# --- pytest -----------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+markers = [
+    "integration: needs Docker; runs against a real PostgreSQL via testcontainers",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "testcontainers[postgres]>=4.15.0",
+]

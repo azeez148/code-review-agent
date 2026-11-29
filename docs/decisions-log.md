@@ -1,0 +1,20 @@
+# Decisions log
+
+Owner decisions on open questions. Each entry links to its ADR. "Open" means no answer yet.
+
+| # | Question | Recommendation | Answer | Date | ADR |
+|---|---|---|---|---|---|
+| D1 | C1: Deployment and tenancy model | Own repos first, then a private-beta SaaS; multi-tenant-ready data model | **Approved as recommended** | 2026-11-26 | 0019 |
+| D2 | LLM keys: platform or BYOK | Platform keys now, BYOK later | **Approved as recommended** | 2026-11-26 | 0019 |
+| D3 | C2: Untrusted code execution | Never in api or worker; sandboxed analyzers that don't execute code, from Phase 8 | **Approved as recommended** | 2026-11-26 | 0013, 0016 |
+| D4 | C3: Config trust source | `.ai-review.yml` from the base branch | **Approved as recommended** | 2026-11-26 | 0016 |
+| D5 | C4: Gate semantics | Required check run; human-confirmed approval later | **Approved as recommended** | 2026-11-26 | 0017 |
+| D6 | C5: Code privacy stance | Decide the provider data-retention stance before the private beta | **Approved as recommended** (decision itself due before the beta) | 2026-11-26 | 0019 |
+| D7 | Job queue | Custom Postgres jobs table (fallback: Procrastinate) | **Message broker + transactional outbox** (owner's choice) | 2026-11-26 | 0005 |
+| D7a | Which broker | RabbitMQ + Dramatiq (Redis not used) | **RabbitMQ + Dramatiq confirmed** | 2026-11-26 | 0005 |
+| D8 | DB access | Sync SQLAlchemy | **Sync** | 2026-11-26 | 0004 |
+| D9 | Hosting | A: Hostinger VPS + Cloudflare Pages | **A, and hosting must stay portable** (deploy target swappable via config) | 2026-11-26 | 0020 |
+| D10 | MVP languages | Python + TypeScript/JavaScript | **Approved as recommended** | 2026-11-26 | |
+| D11 | LLM providers | Anthropic + one OpenAI-compatible adapter | **Anthropic first; OpenAI, Gemini and others must be supported and selectable through configuration** | 2026-11-26 | 0009 |
+| D12 | Frontend | Angular | **Angular, latest stable** | 2026-11-26 | 0018 |
+| D13 | CI/CD | GitHub Actions | **GitHub Actions** | 2026-11-26 | 0020 |

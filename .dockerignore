@@ -1,0 +1,26 @@
+# Keep the build context small and free of secrets. The Dockerfile copies only what
+# it needs; this stops anything else from even reaching the builder.
+.git
+.github
+.venv
+**/__pycache__
+**/*.py[cod]
+.ruff_cache
+.mypy_cache
+.pytest_cache
+.coverage
+htmlcov
+build
+dist
+
+# Never send local secrets to the builder.
+.env
+.env.*
+
+# Not needed at runtime.
+tests
+docs
+*.md
+!README.md
+CLAUDE.md
+compose.yaml
