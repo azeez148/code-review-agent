@@ -18,3 +18,8 @@ Owner decisions on open questions. Each entry links to its ADR. "Open" means no 
 | D11 | LLM providers | Anthropic + one OpenAI-compatible adapter | **Anthropic first; OpenAI, Gemini and others must be supported and selectable through configuration** | 2026-11-26 | 0009 |
 | D12 | Frontend | Angular | **Angular, latest stable** | 2026-11-26 | 0018 |
 | D13 | CI/CD | GitHub Actions | **GitHub Actions** | 2026-11-26 | 0020 |
+| D14 | Staging deploy timing | Split into Phase 2b | **Split out, and done only after all development work is complete** (dev uses smee.io until then) | 2026-12-01 | 0020 |
+| D15 | GitHub API client library | Thin own client on httpx + PyJWT | **Approved as recommended** (githubkit and httpx2 not used) | 2026-12-01 | 0007 |
+| D16 | Who registers the dev GitHub App | Owner, following the runbook | **Owner**, with a test repository | 2026-12-01 | 0007 |
+| D17 | Domain for staging | Needed for staging only | **Later**, decided with the staging deploy | 2026-12-01 | 0020 |
+| D18 | Phase 2 plan | Five tasks (see the project record) | **Approved** | 2026-12-01 | |

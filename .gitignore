@@ -10,6 +10,9 @@ dist/
 .env
 .env.*
 !.env.example
+# Private keys (the GitHub App key is the most valuable secret in the system)
+*.pem
+*.key
 
 # Tool caches
 .ruff_cache/

@@ -5,7 +5,17 @@ from pydantic import ValidationError
 
 from review_agent.settings import Environment, LogFormat, Settings
 
-_ENV_VARS = ("APP_ENV", "LOG_LEVEL", "LOG_FORMAT", "DATABASE_URL")
+_ENV_VARS = (
+    "APP_ENV",
+    "LOG_LEVEL",
+    "LOG_FORMAT",
+    "DATABASE_URL",
+    "GITHUB_APP_ID",
+    "GITHUB_APP_SLUG",
+    "GITHUB_WEBHOOK_SECRET",
+    "GITHUB_APP_PRIVATE_KEY",
+    "GITHUB_APP_PRIVATE_KEY_FILE",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -60,13 +70,13 @@ def test_database_url_is_hidden_in_repr_and_str() -> None:
 
 def test_values_are_read_from_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@db:5432/app")
-    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("APP_ENV", "test")  # production would also require GitHub settings
     monkeypatch.setenv("LOG_LEVEL", "warning")
     monkeypatch.setenv("LOG_FORMAT", "console")
 
     settings = Settings(_env_file=None)
 
-    assert settings.app_env is Environment.PRODUCTION
+    assert settings.app_env is Environment.TEST
     assert settings.log_level == "WARNING"
     assert settings.log_format is LogFormat.CONSOLE
     assert settings.database_url.get_secret_value() == "postgresql+psycopg://u:p@db:5432/app"

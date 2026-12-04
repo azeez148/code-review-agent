@@ -1,5 +1,9 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Review Agent Project Record</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -115,7 +119,8 @@ details dd { margin: 0; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 html { scroll-behavior: smooth; }
 </style>
-
+</head>
+<body>
 <div class="wrap">
 <nav class="toc" aria-label="Contents">
   <h2>Contents</h2>
@@ -138,6 +143,8 @@ html { scroll-behavior: smooth; }
     <li><a href="#deployment">Deployment</a></li>
     <li><a href="#roadmap">Roadmap</a></li>
     <li><a href="#phase1">Phase 1 plan</a></li>
+    <li><a href="#phase2">Phase 2 plan</a></li>
+    <li><a href="#phase3">Phase 3 plan</a></li>
     <li><a href="#learning">Learning notes</a></li>
     <li><a href="#files">File structure</a></li>
     <li><a href="#facts">Platform facts</a></li>
@@ -166,11 +173,11 @@ html { scroll-behavior: smooth; }
 
 <section id="status">
   <h2>Status</h2>
-  <p>Phase 0 is complete. Phase 1 was approved on 2026-11-27 and is in progress on branch <code>feature/phase-1-foundation</code>. All five tasks are done locally and their checks pass, including the Docker Compose stack. Phase 1 is not complete until the GitHub Actions workflow has run green on a pull request; that needs a push. Nothing is committed or merged yet, so nothing is marked Implemented.</p>
+  <p>Phases 0 and 1 are complete. Phase 1 was merged into <code>develop</code> through PR #1, and the owner reported a green CI run on 2026-11-30. Phase 2 was approved on 2026-12-01 and is in progress on <code>feature/phase-2-github-intake</code>. Tasks 1–4 are done locally and their checks pass; uncommitted. <code>.env.example</code> placeholders were restored on 2026-12-02. Rotating the dev webhook secret is still an open owner action (see Known issues).</p>
   <div class="phases">
     <div class="phase"><span class="num">PHASE 0</span><span class="name">Architecture &amp; decisions</span><span class="badge s-implemented">Complete</span></div>
-    <div class="phase current"><span class="num">PHASE 1</span><span class="name">Foundation &amp; CI</span><span class="badge s-inprogress">5/5 local · CI pending</span></div>
-    <div class="phase"><span class="num">PHASE 2</span><span class="name">GitHub App, webhooks, staging</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 1</span><span class="name">Foundation &amp; CI</span><span class="badge s-verified">Complete</span></div>
+    <div class="phase current"><span class="num">PHASE 2</span><span class="name">GitHub App &amp; webhook intake</span><span class="badge s-inprogress">Built + demoed · awaiting commit &amp; CI</span></div>
     <div class="phase"><span class="num">PHASE 3</span><span class="name">Broker, outbox &amp; run state machine</span><span class="badge s-proposed">Proposed</span></div>
     <div class="phase"><span class="num">PHASE 4</span><span class="name">Scope, config &amp; context</span><span class="badge s-proposed">Proposed</span></div>
     <div class="phase"><span class="num">PHASE 5</span><span class="name">Primary AI review &amp; publishing v1</span><span class="badge s-proposed">Proposed</span></div>
@@ -189,7 +196,7 @@ html { scroll-behavior: smooth; }
   <h2>Open decisions</h2>
   <p>All Phase 0 decisions were answered by the owner on 2026-11-26. The full list is in <code>docs/decisions-log.md</code>. The only open item is approval of the Phase 1 plan.</p>
   <div class="decisions">
-    <div class="decision"><span class="badge s-discuss">Open</span><span class="q">Approve the Phase 1 plan</span><span class="r">See <a href="#phase1">Phase 1 plan</a>. Local prerequisites (uv, Docker) are installed and checked.</span></div>
+    <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Phase 2 plan (2026-12-01)</span><span class="r">Staging is split out and done only after all development work (D14). The GitHub client is our own on httpx + PyJWT (D15). The owner registers the dev App (D16). The domain is decided later (D17).</span></div>
     <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Broker: RabbitMQ with Dramatiq</span><span class="r">Durable quorum queues and acknowledgement after processing suit multi-minute jobs. Redis is not used.</span></div>
     <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Queue: message broker plus a transactional outbox</span><span class="r">The owner's choice, replacing the Postgres jobs-table proposal. Postgres remains the source of truth for run state.</span></div>
     <div class="decision"><span class="badge s-approved">Approved</span><span class="q">DB access: sync SQLAlchemy</span><span class="r">Service functions own transactions. Workers scale by adding processes.</span></div>
@@ -668,8 +675,8 @@ html { scroll-behavior: smooth; }
     <thead><tr><th>Phase</th><th>Objective</th><th>Excluded</th><th>Status</th></tr></thead>
     <tbody>
       <tr><td class="n">0</td><td>ADRs, this record, verified platform facts, working agreements</td><td>Code</td><td><span class="badge s-implemented">Complete</span></td></tr>
-      <tr><td class="n">1</td><td>uv project, settings, logging, SQLAlchemy and Alembic, FastAPI factory, <code>/healthz</code> and <code>/readyz</code>, Compose, GitHub Actions CI</td><td>Domain tables</td><td><span class="badge s-inprogress">In progress</span></td></tr>
-      <tr><td class="n">2</td><td>GitHub App, tokens, HMAC, dedup, installation and PR sync, bot filter, first staging deploy</td><td>Reviewing, production</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">1</td><td>uv project, settings, logging, SQLAlchemy and Alembic, FastAPI factory, <code>/healthz</code> and <code>/readyz</code>, Compose, GitHub Actions CI</td><td>Domain tables</td><td><span class="badge s-verified">Complete</span></td></tr>
+      <tr><td class="n">2</td><td>GitHub App, tokens, HMAC, dedup, installation and PR sync, bot filter (see <a href="#phase2">Phase 2 plan</a>)</td><td>Reviewing, the queue, staging</td><td><span class="badge s-inprogress">In progress · 4/5</span></td></tr>
       <tr><td class="n">3</td><td>RabbitMQ + Dramatiq, outbox relay, run leases and fencing, run and stage states, supersession, cancellation, stub stages, minimal check run</td><td>AI</td><td><span class="badge s-proposed">Proposed</span></td></tr>
       <tr><td class="n">4</td><td>Diff parsing, eligible lines, filters, language detection, <code>.ai-review.yml</code>, context builder</td><td>LLM</td><td><span class="badge s-proposed">Proposed</span></td></tr>
       <tr><td class="n">5</td><td>LLM port and 2 adapters, structured output, budgets, cost, validator, check run and inline comments, eval harness v0</td><td>Critic, cross-commit lifecycle</td><td><span class="badge s-proposed">Proposed</span></td></tr>
@@ -680,6 +687,7 @@ html { scroll-behavior: smooth; }
       <tr><td class="n">10</td><td>OpenTelemetry, rate limiting, RLS evaluation, security review, injection evals, load test, retention, uninstall purge</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
       <tr><td class="n">11</td><td>Policy engine, required-check gate, human-confirmed approval</td><td>Automatic approval</td><td><span class="badge s-proposed">Proposed</span></td></tr>
       <tr><td class="n">12</td><td>Email adapter, preferences, dedup, alerts</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">S</td><td>First staging deploy, split out of Phase 2: VPS hardening (including key-file permission checks), Caddy TLS, domain and DNS, a staging GitHub App, a CD workflow, and the role of the <code>staging</code> and <code>prod</code> branches. Done only after all development phases are complete (D14).</td><td>Production</td><td><span class="badge s-approved">Approved · scheduled after development</span></td></tr>
       <tr><td class="n">13</td><td>Production, backups and restore drill, rollback runbook, docs, onboarding, disclosure policy, license, private beta</td><td>Billing</td><td><span class="badge s-proposed">Proposed</span></td></tr>
     </tbody>
   </table></div>
@@ -699,7 +707,7 @@ html { scroll-behavior: smooth; }
 
 <section id="phase1">
   <h2>Phase 1 plan: foundation and CI</h2>
-  <p><span class="badge s-approved">Approved 2026-11-27</span> <span class="badge s-inprogress">Tasks 1–5 done locally · CI not yet run</span> The goal is a runnable, tested, CI-checked skeleton that connects to Postgres and contains no domain logic. Every later phase builds on it.</p>
+  <p><span class="badge s-approved">Approved 2026-11-27</span> <span class="badge s-verified">Complete 2026-11-30 · merged in PR #1</span> The goal is a runnable, tested, CI-checked skeleton that connects to Postgres and contains no domain logic. Every later phase builds on it.</p>
   <h3>Concepts taught before starting</h3>
   <ul>
     <li>Python packaging with uv, <code>pyproject.toml</code> and the <code>src/</code> layout.</li>
@@ -722,13 +730,148 @@ html { scroll-behavior: smooth; }
       <tr><td class="n">2 ✓</td><td>Settings and structured logging <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/settings.py, log.py (renamed from logging.py to avoid shadowing the stdlib), .env.example; tests/unit/test_settings.py, test_log.py</td><td>Startup fails clearly when <code>DATABASE_URL</code> is missing. Secrets are <code>SecretStr</code> and never appear in logs (tests prove redaction). The request-ID mechanism is built and tested; HTTP middleware wiring moves to Task 4.</td></tr>
       <tr><td class="n">3 ✓</td><td>Database layer and Alembic baseline <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/db/engine.py, base.py; alembic.ini; migrations/env.py, script.py.mako, versions/…_0001_baseline.py; tests/integration/*, tests/unit/test_db_base.py</td><td>Integration tests on real Postgres: <code>alembic upgrade head</code> succeeds; the transaction helper commits on success and rolls back on an exception. Constraints get a naming convention.</td></tr>
       <tr><td class="n">4 ✓</td><td>App factory and health endpoints <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/main.py (factory, lifespan, request-context middleware), health.py; tests/unit/test_app.py, tests/integration/test_health.py, tests/conftest.py</td><td><code>/healthz</code> returns 200 without touching the DB. <code>/readyz</code> returns 200 when the DB is reachable and 503 within about 2 seconds when it isn't.</td></tr>
-      <tr><td class="n">5 ✓</td><td>Docker, Compose and CI <span class="badge s-verified">Local checks pass</span> <span class="badge s-discuss">CI not yet run</span></td><td class="mono">Dockerfile, .dockerignore, compose.yaml, .github/workflows/ci.yml</td><td>A non-root image runs <code>api</code> or <code>migrate</code>. <code>docker compose up</code> gives <code>/readyz</code> 200. CI runs lint, format, types, tests and the image build on every PR.</td></tr>
+      <tr><td class="n">5 ✓</td><td>Docker, Compose and CI <span class="badge s-verified">Local checks pass · CI green</span></td><td class="mono">Dockerfile, .dockerignore, compose.yaml, .github/workflows/ci.yml</td><td>A non-root image runs <code>api</code> or <code>migrate</code>. <code>docker compose up</code> gives <code>/readyz</code> 200. CI runs lint, format, types, tests and the image build on every PR.</td></tr>
     </tbody>
   </table></div>
   <h3>Explicitly excluded</h3>
   <p>Domain tables, GitHub integration, workers, RabbitMQ (Phase 3), deployment and CD (Phase 2), Angular (Phase 9), import-linter contracts (added once the modules exist).</p>
   <h3>Risks</h3>
   <p>Windows tooling differences: scripts must work in Git Bash and CI Linux. Testcontainers needs a running Docker daemon locally and in CI. GitHub-hosted Ubuntu runners provide one.</p>
+</section>
+
+<section id="phase2">
+  <h2>Phase 2 plan: GitHub App and webhook intake</h2>
+  <p><span class="badge s-approved">Approved 2026-12-01</span> <span class="badge s-inprogress">Tasks 1–4 of 5 done locally</span> <strong>Objective:</strong> GitHub can tell us about installations and pull requests, and we record them correctly. Every delivery is authenticated, recorded exactly once, and turned into up-to-date rows for installations, repositories and PRs. Nothing is reviewed yet.</p>
+  <p><strong>Why this phase exists:</strong> every later phase starts from "a PR at head SHA X needs review". This phase makes that input trustworthy (signed), idempotent (duplicates do nothing) and tenant-scoped (every row belongs to an installation).</p>
+
+  <h3>Staging deploy split out (approved, D14)</h3>
+  <p>The owner approved the split and scheduled staging <strong>after all development phases</strong>. Development uses smee.io until then. Consequence: problems that only appear on the real host surface late; the identical image and Compose setup plus the CI smoke test reduce that risk. The reasons for the split:</p>
+  <ul>
+    <li>It's mostly operations work (VPS hardening, Caddy, DNS, secrets, a CD workflow) and would need most of a five-task plan by itself.</li>
+    <li>It needs things only the owner can provide: VPS access and a domain.</li>
+    <li>Development doesn't need it, because smee.io forwards webhooks to a laptop.</li>
+  </ul>
+  <p>The repository already has <code>staging</code> and <code>prod</code> branches. Phase 2b would settle how they relate to ADR-0020's "same image promoted by approval" model. <span class="badge s-discuss">Needs owner decision</span></p>
+
+  <h3>Concepts taught before starting</h3>
+  <ul>
+    <li><strong>The GitHub App model:</strong> app, installation, App JWT, installation tokens, permissions and events.</li>
+    <li><strong>Webhook signatures:</strong> HMAC-SHA256 over the raw request bytes, constant-time comparison, and why the order is verify, then parse, then write.</li>
+    <li><strong>Idempotent intake:</strong> delivery IDs, <code>INSERT … ON CONFLICT DO NOTHING</code>, and the race between two identical deliveries.</li>
+    <li><strong>Parsing untrusted payloads:</strong> models for only the fields we use, size limits, and unknown events acknowledged and ignored.</li>
+    <li><strong>Upserts and tenant scoping;</strong> FastAPI dependencies for per-request sessions.</li>
+    <li><strong>Short-lived credentials:</strong> JWT clock skew, token caching with an expiry margin, and handling the App's private key.</li>
+    <li><strong>Testing HTTP integrations without the network:</strong> respx, and generated test keys.</li>
+  </ul>
+
+  <h3>Tasks</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1 ✓</td><td>GitHub App registration and credentials config <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">docs/runbooks/github-app.md; settings.py (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY or _FILE, GITHUB_WEBHOOK_SECRET, GITHUB_APP_SLUG); .env.example</td><td>A step-by-step runbook registers a <em>dev</em> App with the minimal permissions and events from ADR-0007. Settings reject a malformed PEM key and a short webhook secret, without echoing either. Secrets are <code>SecretStr</code>. The key can come from a file path, for container secret mounts.</td></tr>
+      <tr><td class="n">2 ✓</td><td>Domain tables and migration 0002 <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/github/models.py, webhooks/models.py, db/models.py (model registry), db/base.py (id and timestamp mixins), dependencies.py (session factory dependency; moved out of db/ so db doesn't depend on FastAPI); migrations/versions/2026_12_01_0002_github_intake_tables.py</td><td>Tables <code>installations</code>, <code>repositories</code>, <code>pull_requests</code> and <code>webhook_deliveries</code>, with the constraints in the data model. Integration tests: upgrade, check and downgrade round trip; unique constraints enforced; every repository and PR row reaches an installation.</td></tr>
+      <tr><td class="n">3 ✓</td><td>Webhook endpoint: verify, deduplicate, record <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/webhooks/{signature,intake,router}.py; dependencies.py (SettingsDep)</td><td><code>POST /webhooks/github</code>:
+        <ul>
+          <li>HMAC is checked over the raw body with a constant-time compare <em>before</em> any parsing or database write. A missing or invalid signature returns 401 and nothing is stored.</li>
+          <li>Bodies larger than the cap return 413.</li>
+          <li>A duplicate delivery ID returns 200 and does no further processing. Two concurrent identical deliveries produce exactly one row (integration test).</li>
+          <li>Events from our own bot and unsupported events are recorded as ignored and return 202.</li>
+          <li>No payload content in logs.</li>
+        </ul></td></tr>
+      <tr><td class="n">4 ✓</td><td>Event handlers: installation, repository and PR state <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/webhooks/handlers.py; github/payloads.py (planned as webhooks/events.py, moved so dependencies point webhooks → github only); github/store.py (added: the github package owns writes to its tables); tests/payloads.py</td><td>
+        <ul>
+          <li><code>installation</code> created, deleted, suspend and unsuspend, and <code>installation_repositories</code> added and removed, keep rows current.</li>
+          <li><code>pull_request</code> opened, reopened, synchronize, edited (base changed), ready_for_review, converted_to_draft and closed upsert the PR with head and base SHAs, <code>is_fork</code>, <code>is_draft</code> and author type.</li>
+          <li>Out-of-order events never move a PR back to an older state.</li>
+          <li>Typed Pydantic payload models cover only the fields we use. Tests use small hand-written payloads based on GitHub's documented schemas.</li>
+        </ul></td></tr>
+      <tr><td class="n">5</td><td>GitHub API client: App JWT and installation tokens <span class="badge s-verified">All automated checks pass</span> <span class="badge s-inprogress">Owner smoke run pending</span></td><td class="mono">src/review_agent/github/{auth,client,smoke}.py; settings.py (optional <code>GITHUB_APP_CLIENT_ID</code>, the recommended JWT issuer)</td><td>
+        <ul>
+          <li>The JWT is RS256 with <code>iat</code> 60 s in the past and expiry within 10 minutes.</li>
+          <li>Installation tokens are cached per installation and refreshed 5 minutes before expiry, thread-safe.</li>
+          <li>HTTP calls have explicit timeouts. Rate-limit headers are logged; tokens never are.</li>
+          <li>Tests use respx and a throwaway RSA key.</li>
+          <li>A smoke command lists the App's installations against the real dev App, run by the owner.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Explicitly excluded</h3>
+  <p>Reviews, the outbox and RabbitMQ (Phase 3), check runs and comments (Phases 3 and 5), the reconciliation sweep for missed deliveries (Phase 6), <code>/ai-review</code> commands (Phase 6), audit events (Phase 3, alongside the run state machine), data purge on uninstall (Phase 10; Phase 2 only marks rows deleted), staging deploy (Phase 2b).</p>
+
+  <h3>Database changes (migration 0002)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Table</th><th>Key columns</th><th>Constraints</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">installations</td><td>github_installation_id, account_login, account_type, suspended_at, deleted_at, timestamps</td><td>UNIQUE(github_installation_id)</td></tr>
+      <tr><td class="mono">repositories</td><td>installation_id FK, github_repo_id, full_name, default_branch, is_private, removed_at</td><td>UNIQUE(github_repo_id); idx(installation_id)</td></tr>
+      <tr><td class="mono">pull_requests</td><td>repository_id FK, number, github_pr_id, author_login, author_type, is_fork, is_draft, base_ref, base_sha, head_sha, state, github_updated_at</td><td>UNIQUE(repository_id, number); <code>github_updated_at</code> guards against out-of-order events</td></tr>
+      <tr><td class="mono">webhook_deliveries</td><td>delivery_id, event, action, github_installation_id, status (processed, ignored, failed), received_at, processed_at, error_type, payload JSONB</td><td>UNIQUE(delivery_id); payload kept 14 days (purge job later)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Security implications</h3>
+  <ul>
+    <li><strong>The endpoint is public.</strong> Signature verification comes first, so unauthenticated traffic can't write to the database or cost more than one HMAC.</li>
+    <li><strong>The App private key</strong> is the most valuable secret in the system. It's held as <code>SecretStr</code>, never logged, mounted as a file in containers, and has a rotation procedure in the runbook.</li>
+    <li><strong>Payloads are untrusted input:</strong> size-capped, parsed into strict models, and never logged.</li>
+    <li><strong>Fork and bot PRs</strong> are recorded with flags now, so Phase 3 policy can act on them (threat T9).</li>
+    <li><strong>Least privilege:</strong> the dev App is registered with only ADR-0007's permissions.</li>
+  </ul>
+
+  <h3>Risks</h3>
+  <ul>
+    <li><strong>Assumptions about payload shape:</strong> mitigated by tests built from GitHub's documented schemas, and by recording failed parses with the delivery ID.</li>
+    <li><strong>Clock skew breaking the JWT:</strong> <code>iat</code> is backdated 60 s.</li>
+    <li><strong>smee.io:</strong> it's a third-party relay. Use it only with the dev App and test repositories.</li>
+  </ul>
+
+  <h3>Definition of done</h3>
+  <p>All five tasks pass VERIFY locally and in CI. A real webhook from the dev App, through smee, creates rows end to end (demonstrated by the owner). The runbook is followed once successfully. Learning notes and this record are updated.</p>
+</section>
+
+<section id="phase3">
+  <h2>Phase 3 plan: from "PR recorded" to "review run executed"</h2>
+  <p><span class="badge s-discuss">Awaiting approval</span> <strong>Objective:</strong> when a PR is opened or updated, create a review run, deliver it reliably to a worker, and execute its stages (placeholder stages for now) with crash recovery, supersession and cancellation, ending with an <code>ai-review</code> check run on the PR. This is the walking skeleton later phases fill in, one stage at a time.</p>
+  <p><strong>Proposed split:</strong> <strong>3a, the durable run pipeline</strong> (detailed below; infrastructure only, nothing written to GitHub) and <strong>3b, the first check run</strong> (check-run publishing, GitHub call retries with backoff, the publish guard that re-checks the head SHA, and 503 instead of 500 when the database is down). 3b writes to GitHub, so it depends on the owner's choice of target repository.</p>
+  <h3>Concepts taught before starting 3a</h3>
+  <p>State machines as pure functions; the transactional outbox and at-least-once delivery; brokers, acknowledgements and dead-letter queues; leases, heartbeats and fencing; idempotent consumers; <code>SELECT … FOR UPDATE SKIP LOCKED</code>; supersession vs. cancellation; testing crashes deliberately.</p>
+  <h3>Phase 3a tasks</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1</td><td>Run model and state machine</td><td class="mono">runs/{models,states}.py; audit/{models,events}.py; migration 0003</td><td>Tables <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and <code>audit_events</code>. A pure transition function rejects illegal moves, and constraints back it up. A partial unique index allows at most one active run per PR. Audit rows are append-only.</td></tr>
+      <tr><td class="n">2</td><td>Create runs from PR events</td><td class="mono">runs/service.py; webhooks/handlers.py</td><td>In the same transaction as the PR upsert: apply the run policy, supersede older active runs, insert the run and its outbox row.
+        <ul>
+          <li>A new head SHA creates exactly one run; a replayed event creates none.</li>
+          <li>A newer push supersedes the older run; closing the PR cancels it.</li>
+          <li>Drafts, forks and bot-authored PRs are skipped, with the reason recorded.</li>
+        </ul></td></tr>
+      <tr><td class="n">3</td><td>Outbox relay and RabbitMQ</td><td class="mono">runs/{outbox,relay,broker}.py; compose.yaml (rabbitmq, relay)</td><td>The relay claims unpublished rows with <code>SKIP LOCKED</code>, publishes with publisher confirms, then marks them published.
+        <ul>
+          <li>A relay killed between publish and mark loses nothing; the row is republished, and the consumer's idempotency absorbs the duplicate.</li>
+          <li>Two relays never publish the same row concurrently.</li>
+          <li>A broker outage only delays delivery.</li>
+        </ul></td></tr>
+      <tr><td class="n">4</td><td>Worker: leases, stages, fencing, retries</td><td class="mono">runs/{worker,pipeline}.py; compose.yaml (worker)</td><td>A Dramatiq actor takes the run's lease with a conditional update, then runs the placeholder stages with per-stage checkpoints, checking cancellation and supersession between stages. Every write is fenced on <code>lease_owner</code>.
+        <ul>
+          <li>A duplicate message does nothing.</li>
+          <li>A killed worker's run resumes elsewhere from its last checkpoint.</li>
+          <li>A stale worker can't write after losing its lease.</li>
+          <li>Exhausted retries go to the dead-letter queue.</li>
+        </ul></td></tr>
+      <tr><td class="n">5</td><td>Recovery sweep, failure-mode tests, Compose and CI</td><td class="mono">runs/sweep.py; tests; ci.yml</td><td>The sweep re-enqueues runs with expired leases. Crash scenarios are tested deliberately. RabbitMQ's consumer acknowledgement timeout is verified (the open check in ADR-0005). The CI Compose smoke test includes the broker and worker.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Explicitly excluded from 3a</h3>
+  <p>Any write to GitHub (3b), real review stages (Phases 4–5), the <code>/ai-review</code> command and the failed-delivery replay sweep (Phase 6).</p>
+  <h3>Decisions needed</h3>
+  <ol>
+    <li>Commit and push Phase 2 before Phase 3 code (recommended).</li>
+    <li>Approve the 3a/3b split (recommended).</li>
+    <li>Run policy defaults: drafts wait until ready for review; forks get no automatic run until the Phase 6 manual trigger; bot authors are skipped; closing a PR cancels its runs (recommended).</li>
+    <li>For 3b: the target repository for check runs. The dev App is on the real <code>ssms-backend-fastapi</code>; a throwaway test repository is recommended.</li>
+  </ol>
 </section>
 
 <section id="learning">
@@ -781,6 +924,7 @@ html { scroll-behavior: smooth; }
     <dt>In this project</dt><dd>ADR-0004: sync SQLAlchemy, with FastAPI running sync endpoints in its threadpool, and workers scaled by process count.</dd>
   </dl></details>
 
+  <p><em>Phase 2 notes are at the end of this section.</em></p>
   <h3>Phase 1 · Task 1: packaging and tooling</h3>
   <details><summary><code>pyproject.toml</code></summary><dl>
     <dt>Simple</dt><dd>One file that says what the project is, which Python it needs, what it depends on, and how each tool is configured.</dd>
@@ -986,6 +1130,249 @@ html { scroll-behavior: smooth; }
       </ul></dd>
     <dt>In this project</dt><dd><code>.github/workflows/ci.yml</code>: a <code>checks</code> job (lock, ruff, format, mypy, pytest with Docker) and an <code>image</code> job (Compose smoke test, uid check). Pinned to <code>actions/checkout</code> v7.0.1 and <code>astral-sh/setup-uv</code> v10.4.0 by SHA.</dd>
   </dl></details>
+  <details><summary>Walkthrough: <code>ci.yml</code> line by line</summary><dl>
+    <dt>Simple</dt><dd>One workflow with two jobs on separate fresh machines, running in parallel: <code>checks</code> (is the code correct?) and <code>image</code> (does the container we'd ship actually start and work?). Any failing step turns the PR red.</dd>
+    <dt>Deeper</dt><dd>
+      <ul>
+        <li><strong>Triggers:</strong> <code>pull_request</code> is the merge gate. <code>push</code> to <code>main</code> and <code>develop</code> re-verifies what actually landed after a merge.</li>
+        <li><strong><code>permissions: contents: read</code>:</strong> the run's <code>GITHUB_TOKEN</code> can only read code, so a malicious dependency can't push or alter the repo.</li>
+        <li><strong><code>concurrency</code>:</strong> one group per branch; a new push cancels the older run.</li>
+        <li><strong>Runner:</strong> <code>ubuntu-24.04</code> is pinned rather than <code>-latest</code>, so a GitHub upgrade doesn't change the environment silently. The 15-minute timeout stops hung jobs.</li>
+        <li><strong>checkout:</strong> pinned by SHA because tags can be moved. <code>persist-credentials: false</code> keeps the token out of <code>.git/config</code>.</li>
+        <li><strong>setup-uv:</strong> the same uv version as local, with a package cache between runs.</li>
+        <li><strong><code>uv sync --locked</code>:</strong> exact locked install, failing on a stale lockfile.</li>
+        <li><strong>Checks, cheapest first:</strong> lint (<code>--output-format=github</code> puts errors inline on the PR diff), format check, mypy, then pytest, with testcontainers using the runner's Docker.</li>
+        <li><strong>image job:</strong>
+          <ul>
+            <li><code>compose up --build --detach --wait</code> requires postgres healthy, migrate exit 0 and the API's health check.</li>
+            <li><code>curl --fail</code> plus an exact body comparison: a 200 with the wrong body still fails.</li>
+            <li><code>id -u</code> must equal <code>10001</code>, so removing <code>USER app</code> would turn CI red.</li>
+            <li><code>if: failure()</code> prints logs; <code>if: always()</code> tears down.</li>
+          </ul></li>
+        <li><strong>Not yet:</strong> no image publish or deploy (Phase 2b), no dependency audit step, no build cache in the image job, and no runs for <code>staging</code> or <code>prod</code> pushes.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><a href="https://github.com/azeez148/code-review-agent/blob/develop/.github/workflows/ci.yml">.github/workflows/ci.yml</a></dd>
+  </dl></details>
+
+  <h3>Phase 2 · Task 1: the GitHub App model and its credentials</h3>
+  <details><summary>App vs. installation</summary><dl>
+    <dt>Simple</dt><dd>The App is our product's identity on GitHub, registered once. An installation is one account saying "this App may access these repositories of mine".</dd>
+    <dt>Deeper</dt><dd>One App, many installations: installations are our tenants. Permissions are granted per installation, and the account owner can narrow or revoke them at any time, which is why <code>installation</code> and <code>installation_repositories</code> events matter. GitHub delivers both to every App by default (verified 2026-12-01).</dd>
+    <dt>In this project</dt><dd>Every table in Task 2 hangs off <code>installation_id</code> (ADR-0019, tenant scoping).</dd>
+  </dl></details>
+  <details><summary>Four credentials, four jobs</summary><dl>
+    <dt>Simple</dt><dd>The private key proves "I am the App". The App JWT is a short-lived App-level login. An installation token acts on one installation's repositories. The webhook secret lets us verify that a delivery came from GitHub.</dd>
+    <dt>Deeper</dt><dd>
+      <ul>
+        <li><strong>Private key:</strong> valid until revoked. It signs JWTs, so whoever holds it can mint tokens for every installation; it's the most valuable secret in the system.</li>
+        <li><strong>App JWT:</strong> lasts at most 10 minutes.</li>
+        <li><strong>Installation token:</strong> lasts 1 hour.</li>
+        <li><strong>Webhook secret:</strong> valid until rotated; it works in the opposite direction, letting <em>us</em> authenticate <em>GitHub</em>.</li>
+      </ul>
+      Short lifetimes limit the damage a leaked token can do.</dd>
+    <dt>In this project</dt><dd>Task 1 configures and validates the key and secret. Task 3 uses the secret. Task 5 signs JWTs and caches installation tokens.</dd>
+  </dl></details>
+  <details><summary>Protecting the private key</summary><dl>
+    <dt>Simple</dt><dd>Keep it out of the repo, out of logs, and out of reach.</dd>
+    <dt>Deeper</dt><dd>It's held as <code>SecretStr</code>, and <code>*.pem</code> and <code>*.key</code> are git-ignored. On servers the <em>file</em> form (<code>GITHUB_APP_PRIVATE_KEY_FILE</code>, a mounted file or Docker secret) is preferred over an environment variable, which can leak through process listings, crash dumps or debug endpoints. It's validated at startup (an unencrypted PEM, RSA, at least 2048 bits) with error messages that never include key material, and exceptions are raised <code>from None</code> so library messages can't carry it either. If a key may have leaked, rotate it: GitHub allows several keys, so a new one can go live before the old one is deleted, with no downtime.</dd>
+    <dt>In this project</dt><dd><code>_check_rsa_private_key</code> and <code>github_app_private_key_pem()</code> in <code>settings.py</code>; the rotation steps in <code>docs/runbooks/github-app.md</code>.</dd>
+  </dl></details>
+  <details><summary>Least-privilege permissions</summary><dl>
+    <dt>Simple</dt><dd>Ask GitHub only for the access we actually use.</dd>
+    <dt>Deeper</dt><dd>Metadata read (mandatory), Contents read, Pull requests read and write, Checks read and write. Every extra permission is more an attacker gets if the key leaks, and a scarier install screen for future users. Events: pull request, check run and issue comment; installation events come automatically.</dd>
+    <dt>In this project</dt><dd>ADR-0007 and step 3 of the runbook.</dd>
+  </dl></details>
+  <details><summary>All-or-nothing configuration that depends on the environment</summary><dl>
+    <dt>Simple</dt><dd>Either set all GitHub settings or none; in staging and production, all are required.</dd>
+    <dt>Deeper</dt><dd>A half-configured App (an ID but no key) passes startup and fails at the first webhook, which is the worst moment to find out. A model validator checks the set together and names exactly what's missing. Development and test may omit GitHub entirely, so CI, unit tests and the Compose smoke test run without it. Tightening the rule broke two older tests that used <code>production</code> as a convenient "not development" value. That was a good outcome: a stricter rule surfacing a hidden assumption.</dd>
+    <dt>In this project</dt><dd><code>Settings._validate_github_app</code>; 16 tests in <code>tests/unit/test_settings_github.py</code>.</dd>
+  </dl></details>
+  <details><summary>smee.io, a webhook relay for development</summary><dl>
+    <dt>Simple</dt><dd>GitHub can only call public URLs. smee.io gives you one and forwards deliveries to your laptop.</dd>
+    <dt>Deeper</dt><dd>A client on your machine (<code>npx smee-client</code>) pulls from the channel and posts to <code>localhost</code>. It's a third-party relay that sees every payload, so use it with the dev App and test repositories only. Deliveries that fail stay in the App's "Recent Deliveries" and can be redelivered by hand. GitHub never retries them automatically (verified in Phase 0).</dd>
+    <dt>In this project</dt><dd>Steps 1 and 6 of the runbook. Staging, much later, replaces smee with a real HTTPS endpoint.</dd>
+  </dl></details>
+
+  <h3>Phase 2 · Task 2: modelling the GitHub data</h3>
+  <details><summary>Surrogate keys vs. external IDs</summary><dl>
+    <dt>Simple</dt><dd>Each row gets our own <code>id</code>; GitHub's ID is stored next to it as a unique column.</dd>
+    <dt>Deeper</dt><dd>Foreign keys use our IDs, so nothing in an external system can force us to rewrite references. GitHub IDs are 64-bit (<code>BIGINT</code>) and <code>UNIQUE</code>, for lookups and deduplication. Store the account <em>ID</em> as well as the login: logins can be renamed, IDs never change.</dd>
+    <dt>In this project</dt><dd><code>IdMixin</code> in <code>db/base.py</code> (<code>BIGINT GENERATED BY DEFAULT AS IDENTITY</code>); <code>github_installation_id</code>, <code>github_account_id</code>, <code>github_repo_id</code>, <code>github_pr_id</code>.</dd>
+  </dl></details>
+  <details><summary>Foreign keys as ownership, and soft deletes</summary><dl>
+    <dt>Simple</dt><dd>A PR must belong to a real repository, and a repository to a real installation. The database refuses orphans.</dd>
+    <dt>Deeper</dt><dd>The chain <code>pull_request → repository → installation</code> ties every row to one tenant. <code>ON DELETE RESTRICT</code> means nothing vanishes through a cascade: uninstalls set <code>deleted_at</code> or <code>removed_at</code> (soft delete), and purging data is a deliberate, audited job (Phase 10). <code>webhook_deliveries</code> deliberately has <em>no</em> foreign key, because a delivery can arrive before its installation row exists, or after it's gone.</dd>
+    <dt>In this project</dt><dd><code>github/models.py</code>; tests prove a missing parent is rejected and an installation with repositories can't be hard-deleted.</dd>
+  </dl></details>
+  <details><summary>Constraints as the last line of defence; CHECK instead of ENUM</summary><dl>
+    <dt>Simple</dt><dd>Rules the database itself enforces, whatever the code does.</dd>
+    <dt>Deeper</dt><dd><code>UNIQUE(delivery_id)</code> makes intake idempotent. <code>UNIQUE(repository_id, number)</code> is the upsert target for PR events. <code>CHECK</code> constraints stop misspelled states. <code>VARCHAR</code> plus <code>CHECK</code> is preferred over Postgres <code>ENUM</code> types, because adding an enum value needs special migration handling while a check constraint changes with an ordinary migration.</dd>
+    <dt>In this project</dt><dd>Named constraints (<code>uq_…</code>, <code>ck_…</code>, <code>fk_…</code>); tests match the constraint name in each <code>IntegrityError</code>.</dd>
+  </dl></details>
+  <details><summary>Time: <code>timestamptz</code> and the source's own clock</summary><dl>
+    <dt>Simple</dt><dd>Every timestamp carries its time zone, and we also keep GitHub's own "last updated" time.</dd>
+    <dt>Deeper</dt><dd>Timezone-aware timestamps mean servers and laptops in different zones never disagree. <code>server_default=now()</code> lets the database, not each app process's clock, set creation time. <code>github_updated_at</code> lets Task 4 discard an event older than what we already store, because webhooks can arrive out of order. <code>updated_at</code> refreshes only on ORM updates, so raw SQL upserts must set it.</dd>
+    <dt>In this project</dt><dd><code>TimestampMixin</code>; <code>PullRequest.github_updated_at</code>; the <code>updated_at</code> known issue for Task 4.</dd>
+  </dl></details>
+  <details><summary>Raw payloads with an expiry</summary><dl>
+    <dt>Simple</dt><dd>Keep each webhook's raw JSON for 14 days, then delete it.</dd>
+    <dt>Deeper</dt><dd>Raw payloads are invaluable for debugging and replaying a delivery, but they're untrusted and can contain code text, so retention is short. <code>JSONB</code> allows querying inside them, and the index on <code>received_at</code> makes the later purge job cheap.</dd>
+    <dt>In this project</dt><dd><code>webhook_deliveries.payload</code>, <code>PAYLOAD_RETENTION_DAYS = 14</code>.</dd>
+  </dl></details>
+  <details><summary>Autogenerated migrations are drafts</summary><dl>
+    <dt>Simple</dt><dd>Alembic can write a first draft of a migration by comparing the models with a database. A person then reviews and edits it.</dd>
+    <dt>Deeper</dt><dd>Autogenerate misses renames (it sees a drop plus an add) and data migrations, and it writes a generic docstring. Here the review added a meaningful docstring and a database-side default for <code>status</code>. Always generate against a throwaway database, with the URL set explicitly. On this machine, <code>.env</code> points at a locally installed PostgreSQL that must never be migrated by accident. Two guard tests: <code>alembic check</code> (no model/migration drift) and a single-head check (no forked history).</dd>
+    <dt>In this project</dt><dd><code>migrations/versions/2026_12_01_0002_github_intake_tables.py</code>; <code>db/models.py</code> imports every model module so Alembic sees every table.</dd>
+  </dl></details>
+  <details><summary>FastAPI dependencies that keep transactions visible</summary><dl>
+    <dt>Simple</dt><dd>A dependency is a function FastAPI calls to hand an endpoint something it needs, here the session factory.</dd>
+    <dt>Deeper</dt><dd>A common pattern wraps every request in one transaction through a dependency. We don't, because that hides transaction boundaries. Endpoints receive the <em>factory</em> (<code>SessionFactoryDep</code>), and the service they call opens its own <code>transaction(factory)</code>, so the code that owns a unit of work shows it. The dependency lives outside <code>db/</code>, so the database package never imports FastAPI.</dd>
+    <dt>In this project</dt><dd><code>src/review_agent/dependencies.py</code>; <code>app.state.session_factory</code> is set in the lifespan.</dd>
+  </dl></details>
+
+  <h3>Phase 2 · Task 3: the webhook endpoint</h3>
+  <details><summary>HMAC signatures over the raw body</summary><dl>
+    <dt>Simple</dt><dd>GitHub and we share a secret. GitHub sends a fingerprint of the exact body made with that secret, we compute our own, and if they match the request is genuine and unaltered.</dd>
+    <dt>Deeper</dt><dd>HMAC-SHA256 is a keyed hash: without the key, nobody can produce a valid signature, however many valid ones they've seen. It must be computed over the <em>raw bytes</em>, because re-serialized JSON changes spacing and key order. The header format is <code>sha256=&lt;hex&gt;</code>; GitHub's legacy <code>sha1=</code> form is rejected. With no secret configured, the endpoint returns 503 and accepts nothing unverifiable. A fixed test vector from GitHub's docs guards the implementation against a refactor that "agrees with itself".</dd>
+    <dt>In this project</dt><dd><code>webhooks/signature.py</code>; <code>tests/unit/test_signature.py</code>.</dd>
+  </dl></details>
+  <details><summary>Constant-time comparison and timing attacks</summary><dl>
+    <dt>Simple</dt><dd>Comparing two signatures must take the same time whether they differ at the first character or the last.</dd>
+    <dt>Deeper</dt><dd>A normal <code>==</code> stops at the first difference. By measuring response times over many attempts, an attacker could learn a valid signature one character at a time. <code>hmac.compare_digest</code> always inspects every byte. Non-ASCII input is treated as invalid rather than raising.</dd>
+    <dt>In this project</dt><dd><code>is_valid_signature</code>.</dd>
+  </dl></details>
+  <details><summary>Order of checks on a public endpoint</summary><dl>
+    <dt>Simple</dt><dd>Do the cheapest checks first, and do nothing expensive for a request that hasn't proven it's from GitHub.</dd>
+    <dt>Deeper</dt><dd>
+      <ol>
+        <li><strong>Size cap</strong> (5 MiB, 413): checks both the declared <code>Content-Length</code> and the bytes counted while streaming, because a client can lie or omit the length.</li>
+        <li><strong>Signature</strong> (401).</li>
+        <li><strong>Headers</strong> (400): delivery ID and event name must match strict patterns.</li>
+        <li><strong>JSON object</strong> (400).</li>
+        <li><strong>Database write.</strong></li>
+      </ol>
+      An unauthenticated request therefore costs at most one bounded read and one HMAC: no parsing, no storage. Payload content is never logged.</dd>
+    <dt>In this project</dt><dd><code>webhooks/router.py</code>; <code>tests/unit/test_webhook_router.py</code> runs every rejection with an unreachable database, proving none of them touches it.</dd>
+  </dl></details>
+  <details><summary>Idempotency with <code>INSERT … ON CONFLICT DO NOTHING</code></summary><dl>
+    <dt>Simple</dt><dd>If the same delivery arrives twice, the second one is recognized and does nothing.</dd>
+    <dt>Deeper</dt><dd>"Check if it exists, then insert" races: two identical requests can both see "absent" and both insert. Instead, one statement, <code>INSERT … ON CONFLICT (delivery_id) DO NOTHING RETURNING id</code>, lets the unique constraint decide. Exactly one caller gets an ID back (new); the other gets nothing (duplicate, 200). A test releases two threads together with a barrier to force the overlap.</dd>
+    <dt>In this project</dt><dd><code>record_delivery</code> in <code>webhooks/intake.py</code>; the race test in <code>tests/integration/test_webhook_intake.py</code>.</dd>
+  </dl></details>
+  <details><summary>Async endpoint, sync database: <code>run_in_threadpool</code></summary><dl>
+    <dt>Simple</dt><dd>Reading the upload is async; the database work runs on a worker thread.</dd>
+    <dt>Deeper</dt><dd>An <code>async</code> endpoint can read a slow upload without tying up a thread. But calling our <em>sync</em> database layer (ADR-0004) directly inside <code>async</code> code would block the event loop for every request in the process. <code>run_in_threadpool</code> moves that call to a thread. This is the template for endpoints that stream input and then touch the database.</dd>
+    <dt>In this project</dt><dd><code>receive_github_webhook</code> awaits <code>run_in_threadpool(record_delivery, …)</code>.</dd>
+  </dl></details>
+  <details><summary>Loop prevention: ignoring our own bot</summary><dl>
+    <dt>Simple</dt><dd>Webhooks caused by our own App's actions are recorded but never processed.</dd>
+    <dt>Deeper</dt><dd>Once the App creates check runs and comments, GitHub sends webhooks about those actions back to us. Reacting to them could trigger the App forever. Deliveries whose <code>sender.login</code> is <code>&lt;slug&gt;[bot]</code> are stored with status <code>ignored</code>. Events we don't handle yet (<code>ping</code>, <code>check_run</code>, <code>issue_comment</code>) are also recorded as ignored, so what arrived stays visible.</dd>
+    <dt>In this project</dt><dd><code>ignore_reason</code> and <code>HANDLED_EVENTS</code> in <code>webhooks/intake.py</code>; <code>Settings.github_bot_login</code>.</dd>
+  </dl></details>
+  <details><summary>Debugging lesson: static types caught a runtime crash</summary><dl>
+    <dt>Simple</dt><dd>mypy found a bug the tests didn't reach yet.</dd>
+    <dt>Deeper</dt><dd><code>log.info("webhook_recorded", event=event)</code> looks harmless, but structlog's first parameter is already named <code>event</code>, so Python would raise <code>TypeError</code> ("multiple values for keyword argument") on every successful delivery. The unit tests only exercised rejections, and the integration tests couldn't run, so nothing executed that line. Strict typing caught it before any code ran. Fix: name the field <code>github_event</code>.</dd>
+    <dt>In this project</dt><dd><code>webhooks/router.py</code>, the <code>webhook_recorded</code> log call.</dd>
+  </dl></details>
+
+  <h3>Phase 2 · Task 4: turning deliveries into state</h3>
+  <details><summary>Persist first, process second</summary><dl>
+    <dt>Simple</dt><dd>Save the delivery first; act on it in a separate step. If acting fails, the delivery is still safe and marked <code>failed</code>.</dd>
+    <dt>Deeper</dt><dd>One transaction for store-and-process would lose the event whenever a handler crashed, and GitHub never redelivers automatically. Here three transactions are involved:
+      <ol>
+        <li>The delivery <code>INSERT</code> commits.</li>
+        <li>The handler's changes and the status flip to <code>processed</code> commit together.</li>
+        <li>On any error, (2) rolls back completely and a separate small transaction records <code>failed</code> with an <code>error_type</code>.</li>
+      </ol>
+      The response stays 202: the delivery was accepted, and a GitHub redelivery would only be treated as a duplicate. Replay is our job (Phase 6 sweep).</dd>
+    <dt>In this project</dt><dd><code>process_delivery</code> in <code>webhooks/handlers.py</code>; <code>set_delivery_status</code> in <code>webhooks/intake.py</code>.</dd>
+  </dl></details>
+  <details><summary>Apply the snapshot, not the action</summary><dl>
+    <dt>Simple</dt><dd>Each event carries the whole current object, so we copy that state instead of interpreting each action.</dd>
+    <dt>Deeper</dt><dd>Every <code>pull_request</code> event contains the full PR (head SHA, draft, state, merged), so one handler covers <code>opened</code>, <code>synchronize</code>, <code>ready_for_review</code>, <code>closed</code>, <code>labeled</code> and the rest. Installation suspension comes from the payload's <code>suspended_at</code>, not from the action name. Less code, and no "forgot an action" bugs. Replaying an event is naturally idempotent.</dd>
+    <dt>In this project</dt><dd><code>handle_pull_request</code>, <code>handle_installation</code>; replay tests show no duplicate rows.</dd>
+  </dl></details>
+  <details><summary>Upsert with an out-of-order guard</summary><dl>
+    <dt>Simple</dt><dd>An older event arriving late must not overwrite newer state.</dd>
+    <dt>Deeper</dt><dd><code>INSERT … ON CONFLICT (repository_id, number) DO UPDATE SET … WHERE pull_requests.github_updated_at &lt;= EXCLUDED.github_updated_at RETURNING id</code>. <code>EXCLUDED</code> is the row we tried to insert. If the stored row is newer, the <code>WHERE</code> is false, nothing changes and nothing is returned, so we know it was stale. It's one atomic statement, so concurrent events can't interleave. "Last writer wins" is judged by GitHub's clock, not arrival order. Equal timestamps apply.</dd>
+    <dt>In this project</dt><dd><code>upsert_pull_request</code> in <code>github/store.py</code>; the late-older-event test.</dd>
+  </dl></details>
+  <details><summary>Parsing untrusted payloads with Pydantic</summary><dl>
+    <dt>Simple</dt><dd>Check the shape of incoming JSON before using any of it.</dd>
+    <dt>Deeper</dt><dd>Models declare only the fields we use. Unknown fields are ignored, because GitHub adds them all the time. Types, lengths and formats are validated (a commit SHA must be 40 or 64 lowercase hex characters). On failure the delivery becomes <code>failed</code> / <code>payload_invalid</code>, and the log names the failing <em>field path</em> but never the input value. A <code>COALESCE</code> keeps a stored <code>default_branch</code> when an event (installation events) omits it.</dd>
+    <dt>In this project</dt><dd><code>github/payloads.py</code>; <code>tests/unit/test_payloads.py</code>.</dd>
+  </dl></details>
+  <details><summary>Fork detection</summary><dl>
+    <dt>Simple</dt><dd>A PR is from a fork when its code lives in a different repository from the one it targets.</dd>
+    <dt>Deeper</dt><dd><code>is_fork</code> is true when the head repository ID differs from the base repository ID, or when the head repository is <code>null</code> (deleted), because then we can't show it isn't a fork. Fork PRs carry outsiders' code and can be used to burn our budget, so Phase 3 policy will treat them as untrusted (threat T9). Bot authors (<code>author_type = "Bot"</code>) are recorded for the same reason.</dd>
+    <dt>In this project</dt><dd><code>PullRequestInfo.is_fork</code>; flags stored on <code>pull_requests</code>.</dd>
+  </dl></details>
+  <details><summary>Dependency direction between packages</summary><dl>
+    <dt>Simple</dt><dd>One package may use another, but they must not use each other.</dd>
+    <dt>Deeper</dt><dd>The first draft had <code>github/store.py</code> importing from <code>webhooks/</code> while <code>webhooks/</code> imported from <code>github/</code>: a two-way dependency, which makes code hard to change and test independently. The payload models describe GitHub's objects, so they moved to <code>github/payloads.py</code>. Now <code>webhooks</code> → <code>github</code>, never the reverse, and a VERIFY check greps for violations. An import-linter contract in CI is the planned automated guard (ADR-0001).</dd>
+    <dt>In this project</dt><dd><code>github/payloads.py</code>, <code>github/store.py</code>, <code>webhooks/handlers.py</code>.</dd>
+  </dl></details>
+
+  <h3>Phase 2 · Task 5: talking to GitHub as the App</h3>
+  <details><summary>Two-step authentication: App JWT, then installation token</summary><dl>
+    <dt>Simple</dt><dd>The App proves who it is with a short JWT signed by its private key, then trades it for an installation token that can act on one installation's repositories.</dd>
+    <dt>Deeper</dt><dd>The JWT ("I am App X") can only list installations and mint tokens. The installation token (<code>ghs_…</code>, valid 1 hour) carries exactly that installation's granted permissions. All later work uses installation tokens, never the key directly, so a leaked token exposes one tenant for at most an hour. GitHub recommends the <strong>client ID</strong> as the JWT issuer (verified 2026-12-03); the App ID also works and is the fallback.</dd>
+    <dt>In this project</dt><dd><code>create_app_jwt</code> in <code>github/auth.py</code>; <code>GitHubAppClient</code> in <code>github/client.py</code>; <code>Settings.github_jwt_issuer</code>.</dd>
+  </dl></details>
+  <details><summary>Clock drift and expiry margins</summary><dl>
+    <dt>Simple</dt><dd>Leave slack on both ends of a credential's lifetime.</dd>
+    <dt>Deeper</dt><dd>GitHub rejects a JWT whose <code>iat</code> is in the future by <em>its</em> clock, so <code>iat</code> is backdated 60 s. <code>exp</code> is set 9 minutes ahead, inside the 10-minute limit. Installation tokens are refreshed 5 minutes before expiry, so one never expires mid-operation. The clock is injectable, so tests jump time instead of waiting an hour.</dd>
+    <dt>In this project</dt><dd><code>JWT_BACKDATE</code>, <code>JWT_LIFETIME</code>, <code>TOKEN_REFRESH_MARGIN</code>; the refresh test moves a fake clock to 54 minutes, then 56.</dd>
+  </dl></details>
+  <details><summary>A thread-safe cache with double-checked locking</summary><dl>
+    <dt>Simple</dt><dd>Keep a valid token and reuse it, and make sure that when many threads need a new one at once, only one fetches it.</dd>
+    <dt>Deeper</dt><dd>A fresh token is read without locking (fast path). Otherwise the cache takes a lock and checks <em>again</em> inside it, because another thread may have refreshed it meanwhile, before fetching. Without the second check, every waiting thread would fetch in turn. One lock covers all installations; refreshes are hourly, so contention doesn't matter at our scale.</dd>
+    <dt>In this project</dt><dd><code>InstallationTokenCache</code>; the test releases 8 threads together against a deliberately slow fetch and expects exactly 1 call.</dd>
+  </dl></details>
+  <details><summary>Timeouts, headers and rate limits</summary><dl>
+    <dt>Simple</dt><dd>Never wait forever, identify ourselves properly, and watch how much API budget is left.</dd>
+    <dt>Deeper</dt><dd>
+      <ul>
+        <li><strong>Timeouts:</strong> explicit, 5 s to connect and 10 s overall, so the worst case is visible in code.</li>
+        <li><strong>User-Agent:</strong> GitHub requires one; ours is a generic <code>review-agent</code> with no personal details.</li>
+        <li><strong>API version:</strong> <code>X-GitHub-Api-Version: 2026-03-10</code> is pinned, so API changes can't silently alter responses.</li>
+        <li><strong>Pagination:</strong> follows the <code>Link: rel="next"</code> header, with a 50-page safety stop.</li>
+        <li><strong>Rate limits:</strong> <code>x-ratelimit-remaining</code> is checked on every response, with a warning below 10%. Retries and backoff come with the Phase 3 queue.</li>
+      </ul></dd>
+    <dt>In this project</dt><dd><code>DEFAULT_TIMEOUT</code>, <code>API_VERSION</code>, <code>_paginate</code>, <code>_observe_rate_limit</code>.</dd>
+  </dl></details>
+  <details><summary>Errors without credentials</summary><dl>
+    <dt>Simple</dt><dd>When a call fails, say what failed, never which secret was used.</dd>
+    <dt>Deeper</dt><dd><code>GitHubApiError</code> carries method, path, status and GitHub's <code>x-github-request-id</code> (useful to GitHub support, not secret), and never headers, tokens or response bodies. Tokens are <code>SecretStr</code> and travel only in the <code>Authorization</code> header. The <code>httpx</code> logger is pinned to WARNING because it would print URLs. Tests assert that no <code>Bearer</code> or JWT fragment appears in errors or logs.</dd>
+    <dt>In this project</dt><dd><code>GitHubApiError</code>; the error and rate-limit tests in <code>tests/unit/test_github_client.py</code>.</dd>
+  </dl></details>
+  <details><summary>Testing HTTP code offline with respx, plus a manual smoke check</summary><dl>
+    <dt>Simple</dt><dd>Tests fake GitHub's answers; a separate command checks the real thing by hand.</dd>
+    <dt>Deeper</dt><dd><code>respx</code> intercepts httpx requests and returns canned responses, so tests are offline, fast and deterministic. They can also assert what we <em>sent</em>: the JWT's issuer, headers, call counts. Fakes can drift from reality, so <code>python -m review_agent.github.smoke</code> exercises the real dev App once, by hand: list installations, mint a token, list repositories. It never runs in CI, because it uses real credentials.</dd>
+    <dt>In this project</dt><dd><code>tests/unit/test_github_client.py</code>; <code>src/review_agent/github/smoke.py</code>.</dd>
+  </dl></details>
+
+  <h3>Phase 2 · End-to-end demo: lessons from real traffic</h3>
+  <details><summary>Configuration precedence, and the stale terminal</summary><dl>
+    <dt>Simple</dt><dd>When the same setting exists in several places, one wins, and a stale copy can quietly beat a correct file.</dd>
+    <dt>Deeper</dt><dd>Order: explicit arguments, then environment variables, then <code>.env</code>, then defaults. Environment variables win by design, because platforms inject them on servers. But a terminal session that still carries an old <code>DATABASE_URL</code> overrides a corrected <code>.env</code>. VS Code can inject <code>.env</code> into a terminal when the terminal is <em>created</em>, which freezes old values. Settings are also read once at startup, so a running process never sees <code>.env</code> edits. The diagnosis that cracked it: run the same check in a fresh process. It passed in 0.04 s, which pointed at the terminal, not the configuration.</dd>
+    <dt>In this project</dt><dd>The API kept connecting to port 5432 and then failed readiness until the session variable was removed and the API restarted.</dd>
+  </dl></details>
+  <details><summary><code>localhost</code> vs <code>127.0.0.1</code> on Windows</summary><dl>
+    <dt>Simple</dt><dd>Use <code>127.0.0.1</code> for local databases; <code>localhost</code> can be ten seconds slower.</dd>
+    <dt>Deeper</dt><dd><code>localhost</code> resolves to IPv6 <code>::1</code> first. Compose published Postgres on IPv4 only, so the IPv6 attempt failed, and on Windows a failed local connection is retried for seconds rather than refused instantly. Measured: 10.05 s through <code>localhost</code> vs 0.05 s through <code>127.0.0.1</code>. The 2-second readiness deadline correctly reported "not ready": the database really wasn't usable fast enough.</dd>
+    <dt>In this project</dt><dd><code>.env.example</code> now uses <code>127.0.0.1</code>, with a comment explaining why.</dd>
+  </dl></details>
+  <details><summary>Stale images: <code>docker compose up --build</code></summary><dl>
+    <dt>Simple</dt><dd>Compose reuses an existing image unless told to rebuild it.</dd>
+    <dt>Deeper</dt><dd>The <code>migrate</code> container ran successfully but from the Phase 1 image, which had only migration <code>0001</code>, so the webhook tables didn't exist. "Exited 0" proved only that the old code worked. Use <code>--build</code> whenever code or migrations change, and check the outcome (<code>alembic_version</code>, table list) rather than the exit code alone.</dd>
+    <dt>In this project</dt><dd><code>compose.yaml</code>'s header uses <code>up --build --wait</code>; the instruction given during the demo omitted it, which caused the problem.</dd>
+  </dl></details>
+  <details><summary>Testing a hypothesis against the logs</summary><dl>
+    <dt>Simple</dt><dd>Before acting on a theory, check the evidence that would confirm or refute it.</dd>
+    <dt>Deeper</dt><dd>When an installation redelivery seemed to vanish, the first theory was a 401, from an old signature after the secret rotation. The logs refuted it: no 401 at all, and the redeliveries had been of PR events, which correctly came back as <code>duplicate</code>. The real cause was that no installation event had ever been sent. Suspending and unsuspending the installation produced fresh, correctly signed events.</dd>
+    <dt>In this project</dt><dd>Deliveries <code>92ad0c8e</code> (suspend) and <code>954751ca</code> (unsuspend), processed.</dd>
+  </dl></details>
 </section>
 
 <section id="files">
@@ -1001,9 +1388,10 @@ src/review_agent/
   log.py                structlog config, redaction, request-ID context
   main.py               app factory, lifespan, request-context middleware
   health.py             /healthz (liveness), /readyz (bounded DB check)
+  dependencies.py       FastAPI dependencies (session factory, settings)
   db/                   engine, session, declarative base
-  webhooks/             signature check, intake service
-  github/               app auth, client, publisher, reconcile
+  webhooks/             models, signature, intake (dedupe), router, handlers
+  github/               models, payloads, store (upserts), auth (JWT, token cache), client, smoke; later: publisher
   runs/                 models, state machine, outbox + relay, Dramatiq actors
   config/               .ai-review.yml schema, resolver
   scope/                diff parser, eligible lines, filters
@@ -1056,7 +1444,36 @@ tests/                  unit/, integration/, evals/</pre>
       <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">docker compose up --build --wait</td><td><span class="badge s-verified">Pass</span> postgres healthy → migrate exited 0 (<code>alembic_version</code> = 0001) → api healthy. <code>/readyz</code> 200 <code>{"status":"ready","checks":{"database":"ok"}}</code> with <code>X-Request-ID</code>; <code>/healthz</code> 200; the API runs as <code>uid=10001(app)</code>; the runtime image (250 MB) has no uv, <code>src/</code> or tests. Run with <code>POSTGRES_HOST_PORT=55432</code>, because a local PostgreSQL service occupies 5432.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">log inspection on the running container</td><td><span class="badge s-verified">Pass after fix</span> The first run showed uvicorn access lines despite <code>--no-access-log</code>, caused by our propagation change. After the fix: 0 access lines, 0 leaked query-string secrets, successful probes silent, and a 404 logged with path only.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">docker compose config --quiet</td><td><span class="badge s-verified">Pass</span></td></tr>
-      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">actionlint · GitHub Actions run</td><td><span class="badge s-deferred">Not run</span> Running the unpinned actionlint image with the repo mounted was blocked by the session's permission policy. The workflow first runs when the branch is pushed and a PR is opened.</td></tr>
+      <tr><td class="n">2026-12-02</td><td>Phase 2 · Task 3</td><td class="mono">pytest -m "not integration" · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 95 unit tests (34 new: signature incl. GitHub's documented test vector; 503 when unconfigured, 401 missing/wrong/tampered, 413 by declared length and by streamed bytes, 400 bad headers and non-object JSON, no payload in logs). mypy caught a real runtime bug: <code>log.info(..., event=...)</code> clashes with structlog's own <code>event</code> parameter and would have raised <code>TypeError</code> on every recorded delivery. Fixed (<code>github_event</code>).</td></tr>
+      <tr><td class="n">2026-12-03</td><td>Phase 2 · Task 5</td><td class="mono">pytest -m "not integration" · ruff · format · mypy · lock · boundary grep</td><td><span class="badge s-verified">Pass</span> 121 unit tests (16 new):
+        <ul>
+          <li>JWT claims (RS256, iss, iat −60 s, exp +9 min) and a wrong key fails verification;</li>
+          <li>token cache reuse, refresh at 5 minutes before expiry, per-installation separation, 8 concurrent threads → 1 fetch;</li>
+          <li>client sends a Bearer JWT with the pinned version, Accept and User-Agent headers; installation token cached across calls; Link pagination;</li>
+          <li>errors carry status and request ID but no credentials; low rate limit logged without the token; timeouts surface;</li>
+          <li><code>from_settings</code> prefers the client ID and refuses an unconfigured App.</li>
+        </ul>
+        Only <code>github/client.py</code> imports httpx. The first run had 1 lint finding (a test-helper docstring).</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 2 · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 160 passed, 39 integration, rerun with Docker running.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 2 · DoD</td><td class="mono">End-to-end demo: real dev App → smee.io → local API → Compose Postgres</td><td><span class="badge s-verified">Pass</span> 10 real deliveries, recorded and checked in the database:
+        <ul>
+          <li><code>installation.suspend</code> and <code>unsuspend</code> processed: installation 187841129 mirrored, <code>suspended_at</code> set then cleared from the snapshot.</li>
+          <li><code>pull_request.closed</code> and <code>reopened</code> processed: repository (private, default branch from the PR event) and PR #219 mirrored, with head SHA and GitHub's <code>updated_at</code>.</li>
+          <li>Redeliveries answered <code>duplicate</code> (200) with no reprocessing.</li>
+          <li><code>check_suite</code> recorded as ignored.</li>
+          <li>4 PR deliveries that arrived before any installation event stored as <code>failed / unknown_installation</code>, real cases for the Phase 6 replay.</li>
+        </ul>
+        Setup problems found on the way (see Learning notes): a stale Compose image needed <code>--build</code>; <code>localhost</code> cost 10 s per connection on Windows; a terminal-session <code>DATABASE_URL</code> overrode <code>.env</code>.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 2 · Task 5</td><td class="mono">python -m review_agent.github.smoke (real dev App)</td><td><span class="badge s-deferred">Pending</span> The owner runs it, because it uses real credentials.</td></tr>
+      <tr><td class="n">2026-12-03</td><td>Phase 2 · Task 4</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 144 passed, 39 integration. New: installation created, replayed, suspended/unsuspended, soft-deleted; repositories removed and re-added; PR opened (draft), fork and bot author flagged; a newer push updates head and <code>updated_at</code>; an older event arriving late can't move the PR back; closed and merged; unknown installation → <code>failed</code> and kept for replay; deleted installation → <code>ignored</code>; an invalid payload fails with no partial writes and logs the field path, not the content; end to end through HTTP. Plus 9 unit tests for payload models (SHA format, forks, ignored extras). The first run had 1 long docstring line and 4 mypy errors (a variable reused for two statement types). Fixed. Check that <code>github/</code> imports nothing from <code>webhooks/</code>: clean.</td></tr>
+      <tr><td class="n">2026-12-03</td><td>Phase 2 · Task 3</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 120 passed, including 25 integration tests on real Postgres (8 new: accepted and stored with fields, redelivery is a duplicate, own bot ignored, ping/check_run/issue_comment ignored, payload never logged, two concurrent identical deliveries produce exactly one row). Rerun after Docker Desktop was started.</td></tr>
+      <tr><td class="n">2026-12-02</td><td>Phase 2 · Task 3</td><td class="mono">pytest (integration)</td><td><span class="badge s-deferred">Not run then</span> Docker Desktop was not running, so all 25 integration tests errored at setup. Superseded by the 2026-12-03 run.</td></tr>
+      <tr><td class="n">2026-12-01</td><td>Phase 2 · Task 2</td><td class="mono">uv run pytest · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 86 passed (11 new: ownership chain, unique installation, PR number unique per repository only, FK required, RESTRICT blocks hard delete, state and number checks, delivery-ID unique, status default and check, session dependency, single-head history). The first run had 1 long line; also tidied a test helper.</td></tr>
+      <tr><td class="n">2026-12-01</td><td>Phase 2 · Task 2</td><td class="mono">alembic upgrade head · alembic check (Compose DB, 127.0.0.1:55432)</td><td><span class="badge s-verified">Pass</span> 0001 → 0002 applied; no model/migration drift; <code>\d pull_requests</code> shows the named pk, uq, ck and fk (RESTRICT) constraints. <code>DATABASE_URL</code> was set explicitly so the local Windows PostgreSQL on 5432 was never touched.</td></tr>
+      <tr><td class="n">2026-12-01</td><td>Phase 2 · Task 1</td><td class="mono">uv run pytest · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 75 passed (16 new: all-or-nothing rule, required in staging and production, inline and file key, escaped newlines, malformed, EC and 1024-bit keys rejected without echo, short secret, slug rules, no secrets in repr). The first run failed 2 older tests that used <code>production</code> without GitHub settings (now <code>test</code>) and flagged the deliberate weak test key (S505, now an explained <code>noqa</code>).</td></tr>
+      <tr><td class="n">2026-12-01</td><td>Phase 2 · Task 1</td><td class="mono">docker compose config · git status --ignored</td><td><span class="badge s-verified">Pass</span> Compose still valid without GitHub variables; no <code>.pem</code> or <code>.env</code> visible to git</td></tr>
+      <tr><td class="n">2026-11-30</td><td>Phase 1 · Task 5</td><td class="mono">GitHub Actions CI on PR #1</td><td><span class="badge s-verified">Pass (reported by owner)</span> Both jobs green: checks, and the image build plus Compose smoke test. PR #1 merged into <code>develop</code> (commit <code>5512c36</code>). Claude did not see the run directly.</td></tr>
+      <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 5</td><td class="mono">actionlint</td><td><span class="badge s-deferred">Not run</span> Blocked by the session's permission policy (an unpinned third-party image with the repo mounted). GitHub validated the workflow by running it.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 4</td><td class="mono">uv run pytest</td><td><span class="badge s-verified">Pass</span> 53 passed. New: <code>/healthz</code> 200 without the DB; <code>/readyz</code> 503 quickly with no details when the DB is down, and 200 on real Postgres; the readiness deadline stops at 0.2 s on a hanging engine; request ID generated, reused or replaced and echoed; endpoint and summary log lines share the ID; no query string in logs; no context leaks between requests; docs hidden outside development.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 4</td><td class="mono">ruff · format · mypy (22 files) · lock</td><td><span class="badge s-verified">Pass</span> The first runs found 2 failing tests and a mypy duplicate-<code>conftest</code> error. Root cause of the failures: the log handler held the stdout object from configuration time. Fixed in <code>log.py</code> (resolve stdout on every write, with a regression test), plus test packages for mypy.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Phase 1 · Task 3</td><td class="mono">uv run pytest</td><td><span class="badge s-verified">Pass</span> 39 passed: 6 integration tests on a real <code>postgres:17-alpine</code> container (commit, rollback, statement timeout, application name, migration upgrade → check → downgrade) plus 33 unit tests. <code>-m "not integration"</code> runs 33 without Docker.</td></tr>
@@ -1085,10 +1502,18 @@ tests/                  unit/, integration/, evals/</pre>
   </table></div>
   <h3>Known issues</h3>
   <ul>
+    <li><strong>Real values in <code>.env.example</code>:</strong> placeholders restored on 2026-12-02; the real values remain only in the git-ignored <code>.env</code>. They were never committed (checked 2026-12-01 and 2026-12-02). <span class="badge s-verified">Fixed</span> Still open: <strong>rotate the dev webhook secret</strong>, which appeared in the chat transcript (owner action: GitHub App → General → Webhook secret, and <code>.env</code>). <span class="badge s-discuss">Open</span></li>
+    <li><strong><code>updated_at</code> on raw SQL:</strong> every upsert in <code>github/store.py</code> sets it explicitly, and a test proves it advances. <span class="badge s-verified">Fixed 2026-12-03</span></li>
+    <li><strong>Failed deliveries aren't replayed automatically yet:</strong> for example, a PR event processed before its installation event ends as <code>failed</code> / <code>unknown_installation</code>. It's stored with its payload for replay, but nothing replays it until the Phase 6 sweep. <span class="badge s-proposed">Planned in Phase 6</span></li>
+    <li><strong>Webhook endpoint returns 500 when the database is down:</strong> GitHub handles it correctly (failed, redeliverable), but a deliberate 503 with one short log line would be cleaner than a full traceback. Seen in the 2026-12-04 demo. <span class="badge s-proposed">Follow-up</span></li>
+    <li><strong>Dev App installed on a real private repository</strong> (<code>ssms-backend-fastapi</code>): today only PR metadata passes through the smee relay. Before Phase 4 reads code, consider a throwaway test repository, as the runbook advises. <span class="badge s-discuss">Owner decision</span></li>
+    <li><strong>No retries on GitHub API calls yet:</strong> a transient 5xx or timeout fails the call. Retry with backoff (respecting <code>retry-after</code> and rate-limit reset) arrives with the job queue in Phase 3. <span class="badge s-proposed">Planned in Phase 3</span></li>
+    <li><strong>Docker Desktop stops between sessions:</strong> integration tests then error at setup. Suggest enabling "Start Docker Desktop when you sign in" in Docker Desktop's settings. <span class="badge s-proposed">Owner setting</span></li>
+    <li><strong>Unexpected processing errors are logged by type only:</strong> no message or traceback, because database error messages can contain SQL parameter values from the payload. Safer, but harder to debug; revisit by logging redacted tracebacks if needed. <span class="badge s-proposed">Accepted</span></li>
     <li><strong>Redaction coverage:</strong> strings, mappings and lists are scanned. Whole objects logged as values are rendered through their repr and are not scanned. Rule: log IDs and plain fields, never objects. <span class="badge s-proposed">Accepted limitation</span></li>
     <li><strong>SQL parameters at DEBUG:</strong> a global DEBUG level would let <code>sqlalchemy.engine</code> log statement parameters. Task 3 pinned that logger to WARNING, and a test enforces it. Task 4 did the same for <code>httpx</code> and <code>httpcore</code>, which log full request URLs. <span class="badge s-verified">Fixed 2026-11-29</span></li>
     <li><strong>Health-probe log noise:</strong> successful <code>/healthz</code> and <code>/readyz</code> probes now log at DEBUG, and failed probes at INFO. <span class="badge s-verified">Fixed 2026-11-29</span></li>
-    <li><strong>CI not yet run:</strong> <code>.github/workflows/ci.yml</code> has not executed or been linted. Phase 1 is complete only after a green run on a PR. <span class="badge s-discuss">Open</span></li>
+    <li><strong>CI first run:</strong> green on PR #1 (reported by the owner on 2026-11-30). <span class="badge s-verified">Closed</span></li>
     <li><strong>Two plain-text startup lines:</strong> uvicorn prints "Started server process" and "Waiting for application startup" before the app configures logging. No sensitive content. A custom launcher could fix it later. <span class="badge s-proposed">Accepted</span></li>
     <li><strong>Pinned digests and SHAs go stale:</strong> base images and actions are pinned and need deliberate updates. Add a dependency-update bot as a follow-up. <span class="badge s-proposed">Follow-up</span></li>
     <li><strong>Local Python 3.13.0 vs. image 3.13.18:</strong> the lockfile is valid for both. Upgrading local Python keeps them closer. <span class="badge s-proposed">Recommended</span></li>
@@ -1118,6 +1543,17 @@ tests/                  unit/, integration/, evals/</pre>
   <div class="tablewrap"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="n">2026-12-04</td><td>Phase 3 plan proposed: split into <strong>3a</strong> (durable run pipeline: runs, outbox, RabbitMQ + Dramatiq, worker leases and fencing, recovery, audit) and <strong>3b</strong> (first check run, GitHub retries, publish guard). Repository check: <strong>Phase 2 is not committed</strong> (no commits on <code>feature/phase-2-github-intake</code>, no remote branch, <code>origin/develop</code> still at the Phase 1 merge), so the reported green CI run cannot have covered Phase 2. Phase 2 stays "built and demonstrated, waiting for commit, push and CI"; the smoke run is also outstanding.</td></tr>
+      <tr><td class="n">2026-12-04</td><td><strong>Phase 2 end-to-end demonstration passed</strong> with the real dev App: installation, repository and PR #219 mirrored from live webhooks; duplicates and ignored events behaved as designed. 4 learning notes from setup problems; 2 new known issues. Remaining before Phase 2 is complete: the owner's smoke run, then commit, push and a green CI run.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Task 5: full suite passes with Docker (160 tests, 39 integration). Owner smoke run pending; then Phase 2's end-to-end demonstration.</td></tr>
+      <tr><td class="n">2026-12-03</td><td>Task 5 implemented locally: <code>github/auth.py</code> (RS256 App JWT, thread-safe installation-token cache), <code>github/client.py</code> (pinned API version, explicit timeouts, pagination, rate-limit warning, credential-free errors), <code>github/smoke.py</code>; optional <code>GITHUB_APP_CLIENT_ID</code> (GitHub's recommended JWT issuer, verified in docs); httpx moved to runtime dependencies, PyJWT and respx added. Unit checks pass; the integration rerun (Docker stopped) and the owner's smoke run are pending. 6 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-03</td><td>Task 4 done locally: event handlers (installation, installation_repositories, pull_request) applying snapshots through idempotent upserts with an out-of-order guard; persist-then-process with <code>failed</code> + <code>error_type</code> for replay; payload models moved to <code>github/payloads.py</code>; <code>github/store.py</code> added. 144 tests pass. 6 learning notes. <code>updated_at</code> issue closed; 2 new known issues. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-03</td><td>Task 3 verified: the full suite passes with Docker running (120 tests, 25 integration).</td></tr>
+      <tr><td class="n">2026-12-02</td><td>Task 3 implemented locally: <code>POST /webhooks/github</code> (size cap, signature, headers, JSON, then idempotent insert), <code>webhooks/signature.py</code>, <code>webhooks/intake.py</code>, <code>SettingsDep</code>, shared test fixtures (RSA key, GitHub settings). Unit checks pass; integration tests are pending because Docker Desktop was not running. 7 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-02</td><td>Restored placeholders in <code>.env.example</code> at the owner's request; real values remain only in the git-ignored <code>.env</code>. Webhook secret rotation still open.</td></tr>
+      <tr><td class="n">2026-12-01</td><td>Task 2 done locally: <code>installations</code>, <code>repositories</code>, <code>pull_requests</code> and <code>webhook_deliveries</code> models; migration 0002 (autogenerated, then reviewed and edited); id and timestamp mixins; a model registry for Alembic; <code>SessionFactoryDep</code>; integration fixtures for a migrated database; 11 new tests; 7 learning notes. Also: the runbook updated for GitHub's new Credentials → Key pairs page; known issue opened for real values in <code>.env.example</code>. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-01</td><td>Phase 2 approved (D14–D18): staging split out and scheduled after all development phases (roadmap row "S"); GitHub client on httpx + PyJWT; the owner registers the dev App. Task 1 done locally: GitHub App settings (all-or-nothing, required in staging and production, RSA ≥ 2048 key validated without echo, inline or file key), <code>docs/runbooks/github-app.md</code>, <code>*.pem</code> and <code>*.key</code> git-ignored, 16 new tests, 6 learning notes. Branch <code>feature/phase-2-github-intake</code> created from <code>origin/develop</code>; side effect: the local <code>feature/phase-1-foundation</code> was fast-forwarded to <code>5512c36</code>. Uncommitted.</td></tr>
+      <tr><td class="n">2026-11-30</td><td><strong>Phase 1 complete:</strong> merged into <code>develop</code> through PR #1, CI green (reported by the owner). Phase 2 plan added and waiting for approval, with a proposal to move the staging deploy to a separate Phase 2b.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Task 5 done locally: a multi-stage, non-root, digest-pinned <code>Dockerfile</code>; <code>.dockerignore</code>; <code>compose.yaml</code> (postgres → migrate → api, health checks, localhost-only configurable ports); <code>ci.yml</code> (SHA-pinned actions, read-only token, checks job and Compose smoke-test job). The uvicorn access-log leak was found on the running container and fixed. Probe logs are quiet. 56 tests pass. Eight learning notes added (including the engine Q&amp;A). CI has not run yet; Phase 1 completes after a green PR run. Uncommitted.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Task 4 done locally: <code>create_app</code> factory with lifespan; <code>/healthz</code> and <code>/readyz</code> with a 2 s bounded DB check and no error details; pure-ASGI request-ID middleware with a summary line that omits the query string; API docs only in development; <code>httpx</code> and <code>httpcore</code> loggers pinned to WARNING; a log handler fix for replaced stdout. 53 tests pass. Six Task 4 learning notes added. Uncommitted.</td></tr>
       <tr><td class="n">2026-11-29</td><td>Added <a href="#learning">Learning notes</a>, backfilled with 21 concepts taught so far (Phase 0, the two decision discussions, Phase 1 Tasks 1–3). The queue and sync explanations moved there from Open decisions. CLAUDE.md now requires notes to be written in the same step a concept is taught.</td></tr>
@@ -1135,3 +1571,5 @@ tests/                  unit/, integration/, evals/</pre>
 </section>
 </main>
 </div>
+</body>
+</html>

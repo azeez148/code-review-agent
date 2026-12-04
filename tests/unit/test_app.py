@@ -159,7 +159,9 @@ def test_uvicorn_access_log_stays_disabled() -> None:
 
 
 def test_api_docs_are_hidden_outside_development() -> None:
-    with TestClient(create_app(make_settings(Environment.PRODUCTION))) as client:
+    # TEST is "outside development" without needing GitHub App settings (required in
+    # staging and production); the switch is `is DEVELOPMENT`, so any other value counts.
+    with TestClient(create_app(make_settings(Environment.TEST))) as client:
         assert client.get("/docs").status_code == 404
         assert client.get("/openapi.json").status_code == 404
 

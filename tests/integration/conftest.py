@@ -7,15 +7,29 @@ Run ``pytest -m "not integration"`` to deliberately skip them.
 """
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, text
 from testcontainers.community.postgres import PostgresContainer
 
 from review_agent.db.engine import create_db_engine
 from review_agent.settings import Settings
 
 POSTGRES_IMAGE = "postgres:17-alpine"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# Every application table, children first. Extend when a migration adds tables.
+APP_TABLES = ("pull_requests", "repositories", "installations", "webhook_deliveries")
+
+
+def alembic_config(database_url: str) -> Config:
+    """Alembic config that targets ``database_url`` without touching settings or .env."""
+    config = Config(str(PROJECT_ROOT / "alembic.ini"))
+    config.attributes["database_url"] = database_url
+    return config
 
 
 @pytest.fixture(scope="session")
@@ -34,3 +48,26 @@ def engine(db_settings: Settings) -> Iterator[Engine]:
     engine = create_db_engine(db_settings)
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def alembic_cfg(postgres_url: str) -> Config:
+    return alembic_config(postgres_url)
+
+
+@pytest.fixture
+def app_tables() -> tuple[str, ...]:
+    return APP_TABLES
+
+
+@pytest.fixture
+def migrated_engine(postgres_url: str, engine: Engine) -> Iterator[Engine]:
+    """An engine on a database migrated to head, emptied after each test.
+
+    Upgrading is idempotent, so this works whatever state an earlier test (such as
+    the migration round trip, which ends at base) left behind.
+    """
+    command.upgrade(alembic_config(postgres_url), "head")
+    yield engine
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {', '.join(APP_TABLES)} RESTART IDENTITY"))

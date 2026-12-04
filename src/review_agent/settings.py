@@ -21,15 +21,41 @@ Boundaries:
 
 from enum import StrEnum
 from functools import lru_cache
-from typing import Literal
+from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 _SQLALCHEMY_PREFIX = "postgresql+psycopg://"
 _PLAIN_PREFIXES = ("postgres://", "postgresql://")
+
+MIN_WEBHOOK_SECRET_LENGTH = 32
+MIN_RSA_KEY_BITS = 2048
+
+
+def _check_rsa_private_key(pem: str) -> None:
+    """Raise ``ValueError`` unless ``pem`` is an unencrypted RSA private key of >= 2048 bits.
+
+    Error messages never include the key material, and the original exception is
+    suppressed (``from None``) so no library message can carry it either.
+    """
+    try:
+        key = serialization.load_pem_private_key(pem.encode(), password=None)
+    except (ValueError, TypeError, UnsupportedAlgorithm):
+        msg = "GitHub App private key is not a valid, unencrypted PEM private key"
+        raise ValueError(msg) from None
+    if not isinstance(key, rsa.RSAPrivateKey):
+        msg = "GitHub App private key must be an RSA key"
+        raise ValueError(msg)
+    if key.key_size < MIN_RSA_KEY_BITS:
+        msg = f"GitHub App private key must be at least {MIN_RSA_KEY_BITS} bits"
+        raise ValueError(msg)
 
 
 class Environment(StrEnum):
@@ -76,6 +102,32 @@ class Settings(BaseSettings):
         description="PostgreSQL connection URL. Normalised to the psycopg driver form.",
     )
 
+    # GitHub App (ADR-0007). All-or-nothing: optional in development and test (CI and
+    # the Compose smoke test run without GitHub), required in staging and production.
+    github_app_id: int | None = Field(default=None, gt=0)
+    github_app_client_id: str | None = Field(
+        default=None,
+        pattern=r"^Iv[0-9A-Za-z._-]{4,64}$",
+        description=(
+            "Optional. GitHub recommends the client ID as the JWT issuer (verified "
+            "2026-12-03); falls back to the App ID when unset. Not a secret."
+        ),
+    )
+    github_app_slug: str | None = Field(
+        default=None,
+        pattern=r"^[a-z0-9][a-z0-9-]{0,33}$",
+        description="The App's URL name; its bot account is '<slug>[bot]'.",
+    )
+    github_webhook_secret: SecretStr | None = None
+    github_app_private_key: SecretStr | None = Field(
+        default=None,
+        description="PEM text. Literal '\\n' sequences are accepted for one-line env vars.",
+    )
+    github_app_private_key_file: Path | None = Field(
+        default=None,
+        description="Path to the PEM file; preferred on servers (file mount or Docker secret).",
+    )
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _uppercase_log_level(cls, value: object) -> object:
@@ -102,6 +154,83 @@ class Settings(BaseSettings):
             "DATABASE_URL must be a PostgreSQL URL starting with postgres://, "
             "postgresql:// or postgresql+psycopg://"
         )
+        raise ValueError(msg)
+
+    @model_validator(mode="after")
+    def _validate_github_app(self) -> Self:
+        """Enforce all-or-nothing GitHub settings, required outside development and test.
+
+        A half-configured App (an ID but no key) would only fail at the first webhook;
+        failing here, at startup, is cheaper and clearer. The key is parsed now, so a
+        corrupt, encrypted or weak key is caught before the process serves traffic.
+        """
+        if self.github_app_private_key and self.github_app_private_key_file:
+            msg = "Set GITHUB_APP_PRIVATE_KEY or GITHUB_APP_PRIVATE_KEY_FILE, not both"
+            raise ValueError(msg)
+
+        present = {
+            "GITHUB_APP_ID": self.github_app_id is not None,
+            "GITHUB_APP_SLUG": self.github_app_slug is not None,
+            "GITHUB_WEBHOOK_SECRET": self.github_webhook_secret is not None,
+            "GITHUB_APP_PRIVATE_KEY or GITHUB_APP_PRIVATE_KEY_FILE": (
+                self.github_app_private_key is not None
+                or self.github_app_private_key_file is not None
+            ),
+        }
+        if not any(present.values()):
+            if self.app_env in (Environment.STAGING, Environment.PRODUCTION):
+                msg = f"GitHub App settings are required in {self.app_env.value}"
+                raise ValueError(msg)
+            return self
+
+        missing = [name for name, is_set in present.items() if not is_set]
+        if missing:
+            msg = f"Incomplete GitHub App settings; missing: {', '.join(missing)}"
+            raise ValueError(msg)
+
+        secret = self.github_webhook_secret
+        if secret is not None and len(secret.get_secret_value()) < MIN_WEBHOOK_SECRET_LENGTH:
+            msg = f"GITHUB_WEBHOOK_SECRET must be at least {MIN_WEBHOOK_SECRET_LENGTH} characters"
+            raise ValueError(msg)
+
+        _check_rsa_private_key(self.github_app_private_key_pem().get_secret_value())
+        return self
+
+    @property
+    def github_app_configured(self) -> bool:
+        """Whether the GitHub App is configured (validation guarantees all-or-nothing)."""
+        return self.github_app_id is not None
+
+    @property
+    def github_jwt_issuer(self) -> str | None:
+        """The App JWT ``iss`` claim: the client ID if set (recommended), else the App ID."""
+        if self.github_app_client_id is not None:
+            return self.github_app_client_id
+        return str(self.github_app_id) if self.github_app_id is not None else None
+
+    @property
+    def github_bot_login(self) -> str | None:
+        """The App's bot login, e.g. ``review-agent-dev[bot]``, used to ignore our own events."""
+        return f"{self.github_app_slug}[bot]" if self.github_app_slug else None
+
+    def github_app_private_key_pem(self) -> SecretStr:
+        """Return the App's private key PEM, from the inline value or the key file.
+
+        Raises:
+            ValueError: if the App is not configured or the key file cannot be read.
+                The message names the file path but never its content.
+        """
+        if self.github_app_private_key is not None:
+            pem = self.github_app_private_key.get_secret_value().replace("\\n", "\n")
+            return SecretStr(pem.strip() + "\n")
+        if self.github_app_private_key_file is not None:
+            path = self.github_app_private_key_file
+            try:
+                return SecretStr(path.read_text(encoding="utf-8"))
+            except OSError:
+                msg = f"Cannot read GITHUB_APP_PRIVATE_KEY_FILE at {path}"
+                raise ValueError(msg) from None
+        msg = "GitHub App private key is not configured"
         raise ValueError(msg)
 
 

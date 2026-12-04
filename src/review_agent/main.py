@@ -26,9 +26,10 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from review_agent import health
-from review_agent.db.engine import create_db_engine
+from review_agent.db.engine import create_db_engine, create_session_factory
 from review_agent.log import bind_request_id, clear_request_context, configure_logging, get_logger
 from review_agent.settings import Environment, Settings, get_settings
+from review_agent.webhooks import router as webhooks_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -108,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging(settings)
         engine = create_db_engine(settings)
         app.state.engine = engine
+        app.state.session_factory = create_session_factory(engine)
         _log.info("api_started", app_env=settings.app_env.value)
         try:
             yield
@@ -123,6 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if is_development else None,
     )
+    app.state.settings = settings
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)
+    app.include_router(webhooks_router.router)
     return app
