@@ -14,11 +14,13 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.rabbitmq import RabbitMqContainer
 
 from review_agent.db.engine import create_db_engine
 from review_agent.settings import Settings
 
 POSTGRES_IMAGE = "postgres:17-alpine"
+RABBITMQ_IMAGE = "rabbitmq:4-management-alpine"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Every application table, children first. Extend when a migration adds tables.
@@ -80,3 +82,15 @@ def migrated_engine(postgres_url: str, engine: Engine) -> Iterator[Engine]:
     yield engine
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {', '.join(APP_TABLES)} RESTART IDENTITY"))
+
+
+@pytest.fixture(scope="session")
+def rabbitmq() -> Iterator[RabbitMqContainer]:
+    with RabbitMqContainer(RABBITMQ_IMAGE) as container:
+        yield container
+
+
+@pytest.fixture(scope="session")
+def rabbitmq_url(rabbitmq: RabbitMqContainer) -> str:
+    params = rabbitmq.get_connection_params()
+    return f"amqp://guest:guest@{params.host}:{params.port}/%2F"

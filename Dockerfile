@@ -3,7 +3,8 @@
 # One image, several roles (ADR-0020):
 #   api      (default)  uvicorn serving the FastAPI app
 #   migrate             docker run <image> alembic upgrade head
-#   worker              added in Phase 3
+#   relay               python -m review_agent.runs.relay
+#   worker              dramatiq review_agent.runs.worker:setup_worker
 #
 # Base images are pinned by digest so a rebuild cannot silently pick up different
 # bytes; update the digest deliberately (a dependency-update bot can automate it).

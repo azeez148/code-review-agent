@@ -184,6 +184,10 @@ def configure_logging(settings: Settings) -> None:
     for noisy in ("sqlalchemy.engine", "httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
+    # pika logs several tracebacks per failed connection attempt; the relay already
+    # reports each failure in one line.
+    logging.getLogger("pika").setLevel(logging.CRITICAL)
+
     # uvicorn installs its own handlers before our app starts. Hand its server loggers
     # to the root pipeline so their lines are JSON and redacted too.
     for name in ("uvicorn", "uvicorn.error"):
