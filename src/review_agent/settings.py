@@ -102,6 +102,10 @@ class Settings(BaseSettings):
         description="PostgreSQL connection URL. Normalised to the psycopg driver form.",
     )
 
+    # Needed by the relay and worker only: the API writes to the outbox, so a broker
+    # outage cannot stop it accepting webhooks (ADR-0005).
+    rabbitmq_url: SecretStr | None = None
+
     # GitHub App (ADR-0007). All-or-nothing: optional in development and test (CI and
     # the Compose smoke test run without GitHub), required in staging and production.
     github_app_id: int | None = Field(default=None, gt=0)
@@ -155,6 +159,15 @@ class Settings(BaseSettings):
             "postgresql:// or postgresql+psycopg://"
         )
         raise ValueError(msg)
+
+    @field_validator("rabbitmq_url", mode="after")
+    @classmethod
+    def _check_rabbitmq_url(cls, value: SecretStr | None) -> SecretStr | None:
+        """Reject non-AMQP URLs at startup; the message omits the value (credentials)."""
+        if value is not None and not value.get_secret_value().startswith(("amqp://", "amqps://")):
+            msg = "RABBITMQ_URL must start with amqp:// or amqps://"
+            raise ValueError(msg)
+        return value
 
     @model_validator(mode="after")
     def _validate_github_app(self) -> Self:

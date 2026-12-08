@@ -42,7 +42,7 @@ Review jobs run for minutes, must survive worker crashes, must not run twice con
   - RabbitMQ needs persistence, monitoring and backups of its definitions;
   - more failure modes to test.
 - **Risks:**
-  - RabbitMQ's consumer delivery-acknowledgement timeout (believed to default to 30 minutes) must exceed the longest review. Verify in Phase 3.
+  - RabbitMQ's consumer delivery-acknowledgement timeout must exceed the longest review. Verified 2026-12-08: 30 minutes (RabbitMQ 4.4.1 and its docs); our job limit is 15 minutes, and a test compares the two.
   - Relay lag delays reviews. Mitigated by a short poll interval or LISTEN/NOTIFY.
 - **Follow-ups:**
   - Compose gains `rabbitmq` and `outbox-relay` services.

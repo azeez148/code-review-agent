@@ -94,6 +94,15 @@ def _redact_value(value: object, depth: int = 0) -> object:
     return value
 
 
+def redact_structure(value: object) -> object:
+    """Redact secret-looking keys and values inside a JSON-like structure.
+
+    The same rules as the log pipeline, for other places that persist free-form data
+    (the audit trail's ``details``).
+    """
+    return _redact_value(value)
+
+
 def redact_secrets(_logger: WrappedLogger, _method_name: str, event_dict: EventDict) -> EventDict:
     """Structlog processor that redacts sensitive keys and secret-shaped values.
 
@@ -174,6 +183,10 @@ def configure_logging(settings: Settings) -> None:
     # - httpx/httpcore print full request URLs, including query strings.
     for noisy in ("sqlalchemy.engine", "httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    # pika logs several tracebacks per failed connection attempt; the relay already
+    # reports each failure in one line.
+    logging.getLogger("pika").setLevel(logging.CRITICAL)
 
     # uvicorn installs its own handlers before our app starts. Hand its server loggers
     # to the root pipeline so their lines are JSON and redacted too.

@@ -1,4 +1,4 @@
-# Local development stack: PostgreSQL, a one-off migration, and the API.
+# Local development stack: PostgreSQL, a one-off migration, the API, RabbitMQ and the relay.
 #
 #   docker compose up --build --wait   # start everything and wait until healthy
 #   curl http://localhost:8000/readyz
@@ -10,7 +10,7 @@
 # Containers always talk to each other on 5432 inside the Compose network.
 #
 # Startup order is enforced, not hoped for:
-#   postgres (healthy) -> migrate (completed successfully) -> api (healthy)
+#   postgres (healthy) -> migrate (completed successfully) -> api (healthy) and relay
 # Credentials here are for local development only.
 
 name: review-agent
@@ -67,5 +67,53 @@ services:
       timeout: 5s
       retries: 12
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine@sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089
+    hostname: rabbitmq # fixed: RabbitMQ stores its data under the node's hostname
+    # As root, an early health check can create the Erlang cookie with permissions the
+    # server cannot read, which crashes the first start.
+    user: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: review_agent
+      RABBITMQ_DEFAULT_PASS: review_agent
+    ports:
+      - "127.0.0.1:${RABBITMQ_HOST_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_HOST_PORT:-15672}:15672" # management UI
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # Publishes outbox messages. It tolerates a broker outage, so it waits only for the
+  # schema, not for RabbitMQ.
+  relay:
+    <<: *app
+    command: ["python", "-m", "review_agent.runs.relay"]
+    environment:
+      <<: *app-env
+      RABBITMQ_URL: amqp://review_agent:review_agent@rabbitmq:5672/%2F
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Executes review runs. Prefetch 1: a message waiting behind a long run would
+  # otherwise count towards RabbitMQ's acknowledgement timeout.
+  worker:
+    <<: *app
+    command: ["dramatiq", "review_agent.runs.worker:setup_worker", "--processes", "1", "--threads", "2", "--skip-logging"]
+    environment:
+      <<: *app-env
+      RABBITMQ_URL: amqp://review_agent:review_agent@rabbitmq:5672/%2F
+      dramatiq_queue_prefetch: "1"
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   pgdata:
+  rabbitmqdata:

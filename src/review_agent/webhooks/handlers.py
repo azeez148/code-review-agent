@@ -22,7 +22,7 @@ Boundaries:
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Final
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
@@ -35,6 +35,7 @@ from review_agent.github.payloads import (
     PullRequestEvent,
 )
 from review_agent.log import get_logger
+from review_agent.runs.service import sync_runs
 from review_agent.webhooks.intake import Delivery, set_delivery_status
 
 _log = get_logger(__name__)
@@ -56,12 +57,12 @@ class ProcessingResult:
     error_type: str | None = None
 
 
-Handler = Callable[[Session, dict[str, Any]], str]
+Handler = Callable[[Session, Delivery], str]
 
 
-def handle_installation(session: Session, payload: dict[str, Any]) -> str:
+def handle_installation(session: Session, delivery: Delivery) -> str:
     """Mirror an installation and its listed repositories; soft-delete on ``deleted``."""
-    event = InstallationEvent.model_validate(payload)
+    event = InstallationEvent.model_validate(delivery.payload)
     installation_id = store.upsert_installation(session, event.installation)
     if event.action == "deleted":
         store.mark_installation_deleted(session, event.installation.id)
@@ -70,23 +71,23 @@ def handle_installation(session: Session, payload: dict[str, Any]) -> str:
     return PROCESSED
 
 
-def handle_installation_repositories(session: Session, payload: dict[str, Any]) -> str:
+def handle_installation_repositories(session: Session, delivery: Delivery) -> str:
     """Add repositories the App gained and soft-delete those it lost."""
-    event = InstallationRepositoriesEvent.model_validate(payload)
+    event = InstallationRepositoriesEvent.model_validate(delivery.payload)
     installation_id = store.upsert_installation(session, event.installation)
     store.upsert_repositories(session, installation_id, event.repositories_added)
     store.mark_repositories_removed(session, (repo.id for repo in event.repositories_removed))
     return PROCESSED
 
 
-def handle_pull_request(session: Session, payload: dict[str, Any]) -> str:
-    """Apply the PR snapshot unless a newer one is already stored.
+def handle_pull_request(session: Session, delivery: Delivery) -> str:
+    """Apply the PR snapshot unless a newer one is stored, then bring its runs in line.
 
     The payload names the installation by ID only, so an installation we have never
     seen cannot be created here; that delivery fails as ``unknown_installation`` and
     is replayed once the installation is known.
     """
-    event = PullRequestEvent.model_validate(payload)
+    event = PullRequestEvent.model_validate(delivery.payload)
     installation = store.find_installation(session, event.installation.id)
     if installation is None:
         raise UnknownInstallationError
@@ -94,13 +95,23 @@ def handle_pull_request(session: Session, payload: dict[str, Any]) -> str:
         return IGNORED
 
     repo_ids = store.upsert_repositories(session, installation.id, [event.repository])
-    applied = store.upsert_pull_request(session, repo_ids[event.repository.id], event.pull_request)
-    if not applied:
+    pr_id = store.upsert_pull_request(session, repo_ids[event.repository.id], event.pull_request)
+    if pr_id is None:
         _log.info(
             "stale_pull_request_event_skipped",
             pr_number=event.pull_request.number,
             github_repo_id=event.repository.id,
         )
+        return PROCESSED
+
+    # Same transaction: the PR update, its runs, the outbox message and the audit trail
+    # commit together, or the whole delivery fails and stays replayable.
+    sync_runs(
+        session,
+        pr_id,
+        github_installation_id=event.installation.id,
+        delivery_id=delivery.delivery_id,
+    )
     return PROCESSED
 
 
@@ -134,7 +145,7 @@ def process_delivery(
 
     try:
         with transaction(session_factory) as session:
-            status = handler(session, delivery.payload)
+            status = handler(session, delivery)
             set_delivery_status(session, delivery.delivery_id, status)
     except Exception as exc:  # deliberately broad: every failure must be recorded, not lost
         error_type = _classify(exc)

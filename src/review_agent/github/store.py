@@ -121,12 +121,13 @@ def mark_repositories_removed(session: Session, github_repo_ids: Iterable[int]) 
     )
 
 
-def upsert_pull_request(session: Session, repository_id: int, pr: PullRequestInfo) -> bool:
-    """Apply a PR snapshot unless we already hold a newer one; return whether it applied.
+def upsert_pull_request(session: Session, repository_id: int, pr: PullRequestInfo) -> int | None:
+    """Apply a PR snapshot unless we hold a newer one; return our row ID, or None if stale.
 
     The guard ``stored.github_updated_at <= incoming.github_updated_at`` runs inside the
     same atomic statement, so out-of-order or concurrent events cannot move the row
-    back in time. Equal timestamps apply (several events can share a second).
+    back in time. Equal timestamps apply (several events can share a second). The
+    statement also locks the PR row until commit, which run creation relies on.
     """
     values = insert(PullRequest).values(
         repository_id=repository_id,
@@ -163,4 +164,4 @@ def upsert_pull_request(session: Session, repository_id: int, pr: PullRequestInf
         },
         where=PullRequest.github_updated_at <= excluded.github_updated_at,
     ).returning(PullRequest.id)
-    return session.execute(upsert).scalar_one_or_none() is not None
+    return session.execute(upsert).scalar_one_or_none()

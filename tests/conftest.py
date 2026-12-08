@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 import structlog
@@ -11,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from review_agent.log import clear_request_context
 from review_agent.settings import Environment, LogFormat, Settings
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEST_WEBHOOK_SECRET = "test-webhook-secret-" + "x" * 44
 TEST_APP_SLUG = "review-agent-test"
 TEST_BOT_LOGIN = f"{TEST_APP_SLUG}[bot]"

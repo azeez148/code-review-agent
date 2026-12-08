@@ -4,7 +4,10 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Engine, create_engine, inspect, text
+
+import review_agent.db.models  # noqa: F401  - registers every table on Base.metadata
+from review_agent.db.base import Base
 
 pytestmark = pytest.mark.integration
 
@@ -32,3 +35,30 @@ def test_history_is_a_single_linear_chain(alembic_cfg: Config) -> None:
     # Two migrations with the same parent (a fork in the history) would make deploys
     # ambiguous; Alembic would report multiple heads.
     assert len(ScriptDirectory.from_config(alembic_cfg).get_heads()) == 1
+
+
+def _schema_rules(engine: Engine) -> set[tuple[str, str, str]]:
+    """Every constraint and index, as PostgreSQL itself describes them."""
+    query = """
+        SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid)
+        FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND contype <> 'n'
+        UNION ALL
+        SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
+    """
+    with engine.connect() as conn:
+        rows = {(table, name, rule) for table, name, rule in conn.execute(text(query))}
+    return {row for row in rows if row[0] != "alembic_version"}
+
+
+def test_migrated_constraints_and_indexes_match_the_models(migrated_engine: Engine) -> None:
+    """Catch what ``alembic check`` ignores, such as a state added to an enum only."""
+    with migrated_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("DROP DATABASE IF EXISTS from_models"))
+        conn.execute(text("CREATE DATABASE from_models"))
+    models_engine = create_engine(migrated_engine.url.set(database="from_models"))
+    try:
+        Base.metadata.create_all(models_engine)
+
+        assert _schema_rules(migrated_engine) == _schema_rules(models_engine)
+    finally:
+        models_engine.dispose()

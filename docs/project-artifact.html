@@ -832,7 +832,7 @@ html { scroll-behavior: smooth; }
 
 <section id="phase3">
   <h2>Phase 3 plan: from "PR recorded" to "review run executed"</h2>
-  <p><span class="badge s-discuss">Awaiting approval</span> <strong>Objective:</strong> when a PR is opened or updated, create a review run, deliver it reliably to a worker, and execute its stages (placeholder stages for now) with crash recovery, supersession and cancellation, ending with an <code>ai-review</code> check run on the PR. This is the walking skeleton later phases fill in, one stage at a time.</p>
+  <p><span class="badge s-approved">Approved 2026-12-04 (D19–D21)</span> <span class="badge s-inprogress">3a: all 5 tasks done locally · CI pending</span> Branch <code>feature/phase-3a-run-pipeline</code>, stacked on Phase 2 (<code>a4f6a86</code>) because Phase 2 isn't merged into <code>develop</code> yet; rebase after it merges. <strong>Objective:</strong> when a PR is opened or updated, create a review run, deliver it reliably to a worker, and execute its stages (placeholder stages for now) with crash recovery, supersession and cancellation, ending with an <code>ai-review</code> check run on the PR. This is the walking skeleton later phases fill in, one stage at a time.</p>
   <p><strong>Proposed split:</strong> <strong>3a, the durable run pipeline</strong> (detailed below; infrastructure only, nothing written to GitHub) and <strong>3b, the first check run</strong> (check-run publishing, GitHub call retries with backoff, the publish guard that re-checks the head SHA, and 503 instead of 500 when the database is down). 3b writes to GitHub, so it depends on the owner's choice of target repository.</p>
   <h3>Concepts taught before starting 3a</h3>
   <p>State machines as pure functions; the transactional outbox and at-least-once delivery; brokers, acknowledgements and dead-letter queues; leases, heartbeats and fencing; idempotent consumers; <code>SELECT … FOR UPDATE SKIP LOCKED</code>; supersession vs. cancellation; testing crashes deliberately.</p>
@@ -840,27 +840,27 @@ html { scroll-behavior: smooth; }
   <div class="tablewrap"><table>
     <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
     <tbody>
-      <tr><td class="n">1</td><td>Run model and state machine</td><td class="mono">runs/{models,states}.py; audit/{models,events}.py; migration 0003</td><td>Tables <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and <code>audit_events</code>. A pure transition function rejects illegal moves, and constraints back it up. A partial unique index allows at most one active run per PR. Audit rows are append-only.</td></tr>
-      <tr><td class="n">2</td><td>Create runs from PR events</td><td class="mono">runs/service.py; webhooks/handlers.py</td><td>In the same transaction as the PR upsert: apply the run policy, supersede older active runs, insert the run and its outbox row.
+      <tr><td class="n">1 ✓</td><td>Run model and state machine <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">runs/{models,states}.py; audit/{models,events}.py; migration 0003; log.redact_structure (now public)</td><td>Tables <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and <code>audit_events</code>. A pure transition function rejects illegal moves, and constraints back it up. A partial unique index allows at most one active run per PR. Audit rows are append-only.</td></tr>
+      <tr><td class="n">2</td><td>Create runs from PR events <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">runs/service.py; webhooks/handlers.py</td><td>In the same transaction as the PR upsert: apply the run policy, supersede older active runs, insert the run and its outbox row.
         <ul>
           <li>A new head SHA creates exactly one run; a replayed event creates none.</li>
           <li>A newer push supersedes the older run; closing the PR cancels it.</li>
           <li>Drafts, forks and bot-authored PRs are skipped, with the reason recorded.</li>
         </ul></td></tr>
-      <tr><td class="n">3</td><td>Outbox relay and RabbitMQ</td><td class="mono">runs/{outbox,relay,broker}.py; compose.yaml (rabbitmq, relay)</td><td>The relay claims unpublished rows with <code>SKIP LOCKED</code>, publishes with publisher confirms, then marks them published.
+      <tr><td class="n">3 ✓</td><td>Outbox relay and RabbitMQ <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">runs/{outbox,relay,broker}.py; compose.yaml (rabbitmq, relay)</td><td>The relay claims unpublished rows with <code>SKIP LOCKED</code>, publishes with publisher confirms, then marks them published.
         <ul>
           <li>A relay killed between publish and mark loses nothing; the row is republished, and the consumer's idempotency absorbs the duplicate.</li>
           <li>Two relays never publish the same row concurrently.</li>
           <li>A broker outage only delays delivery.</li>
         </ul></td></tr>
-      <tr><td class="n">4</td><td>Worker: leases, stages, fencing, retries</td><td class="mono">runs/{worker,pipeline}.py; compose.yaml (worker)</td><td>A Dramatiq actor takes the run's lease with a conditional update, then runs the placeholder stages with per-stage checkpoints, checking cancellation and supersession between stages. Every write is fenced on <code>lease_owner</code>.
+      <tr><td class="n">4 ✓</td><td>Worker: leases, stages, fencing, retries <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">runs/{worker,pipeline}.py; compose.yaml (worker)</td><td>A Dramatiq actor takes the run's lease with a conditional update, then runs the placeholder stages with per-stage checkpoints, checking cancellation and supersession between stages. Every write is fenced on <code>lease_owner</code>.
         <ul>
           <li>A duplicate message does nothing.</li>
           <li>A killed worker's run resumes elsewhere from its last checkpoint.</li>
           <li>A stale worker can't write after losing its lease.</li>
           <li>Exhausted retries go to the dead-letter queue.</li>
         </ul></td></tr>
-      <tr><td class="n">5</td><td>Recovery sweep, failure-mode tests, Compose and CI</td><td class="mono">runs/sweep.py; tests; ci.yml</td><td>The sweep re-enqueues runs with expired leases. Crash scenarios are tested deliberately. RabbitMQ's consumer acknowledgement timeout is verified (the open check in ADR-0005). The CI Compose smoke test includes the broker and worker.</td></tr>
+      <tr><td class="n">5 ✓</td><td>Recovery sweep, failure-mode tests, Compose and CI <span class="badge s-verified">Local checks pass (uncommitted)</span> <span class="badge s-discuss">CI not yet run</span></td><td class="mono">runs/sweep.py; tests; ci.yml</td><td>The sweep re-enqueues runs with expired leases. Crash scenarios are tested deliberately. RabbitMQ's consumer acknowledgement timeout is verified (the open check in ADR-0005). The CI Compose smoke test includes the broker and worker.</td></tr>
     </tbody>
   </table></div>
   <h3>Explicitly excluded from 3a</h3>
@@ -1373,6 +1373,116 @@ html { scroll-behavior: smooth; }
     <dt>Deeper</dt><dd>When an installation redelivery seemed to vanish, the first theory was a 401, from an old signature after the secret rotation. The logs refuted it: no 401 at all, and the redeliveries had been of PR events, which correctly came back as <code>duplicate</code>. The real cause was that no installation event had ever been sent. Suspending and unsuspending the installation produced fresh, correctly signed events.</dd>
     <dt>In this project</dt><dd>Deliveries <code>92ad0c8e</code> (suspend) and <code>954751ca</code> (unsuspend), processed.</dd>
   </dl></details>
+
+  <h3>Phase 3a · Task 1: the run model</h3>
+  <details><summary>A review run as a state machine</summary><dl>
+    <dt>Simple</dt><dd>A run is one review of one PR at one commit, always in exactly one state, and only certain moves between states are allowed.</dd>
+    <dt>Deeper</dt><dd>States: <code>queued → running → completed | failed</code>, plus <code>cancelled</code> and <code>superseded</code> from either active state. Terminal states have no exits, so a late or revived worker can never resurrect a finished run. There's deliberately no <code>running → queued</code>: a crashed worker's run stays <code>running</code>, its lease expires, and another worker resumes it. Stages have their own machine: succeeded and skipped stages are checkpoints that are never repeated; a stage left running by a crash is re-run with a higher attempt count.</dd>
+    <dt>In this project</dt><dd><code>runs/states.py</code>; <code>tests/unit/test_run_states.py</code> checks all 72 state pairs against a written-down table.</dd>
+  </dl></details>
+  <details><summary>Pure transition functions, with constraints as the backstop</summary><dl>
+    <dt>Simple</dt><dd>The rules live in plain functions with no database, so they're easy to test, and the database enforces the critical ones a second time.</dd>
+    <dt>Deeper</dt><dd>Services call <code>check_run_transition</code> before writing. The database then catches whatever slips through:
+      <ul>
+        <li><strong>A partial unique index</strong> (<code>UNIQUE (pull_request_id) WHERE status IN ('queued','running')</code>) makes "one active run per PR" impossible to violate, even for two racing requests, while allowing any number of finished runs.</li>
+        <li><strong>Check constraints</strong> keep fields consistent: an outcome only when completed, lease owner and expiry together, <code>finished_at</code> for terminal runs.</li>
+      </ul>
+      The constraint text is generated from the same enums as the code. Limitation: <code>alembic check</code> doesn't compare check constraints, so enum changes need a migration by rule (known issue).</dd>
+    <dt>In this project</dt><dd><code>runs/models.py</code> (<code>_sql_in</code>), migration <code>0003</code>, <code>tests/integration/test_runs_schema.py</code>.</dd>
+  </dl></details>
+  <details><summary>An append-only audit trail</summary><dl>
+    <dt>Simple</dt><dd>A permanent, queryable record of who did what and when, which nobody can quietly edit.</dd>
+    <dt>Deeper</dt><dd>Audit rows are written in the <em>same transaction</em> as the change they describe, so both commit or neither does (a test proves the rollback). A database trigger raises on any <code>UPDATE</code> or <code>DELETE</code>. Autogenerate can't see triggers, so this was added to the migration by hand. <code>details</code> passes through the log redaction, and the request ID becomes the <code>correlation_id</code>, linking audit rows to log lines. The installation is stored as GitHub's ID, not a foreign key, so the trail outlives purged data.</dd>
+    <dt>In this project</dt><dd><code>audit/models.py</code>, <code>audit/events.py</code> (<code>record_audit</code>), the trigger in migration <code>0003</code>.</dd>
+  </dl></details>
+  <details><summary>The outbox table and partial indexes</summary><dl>
+    <dt>Simple</dt><dd>A table of "messages still to send", written together with the change that caused them.</dd>
+    <dt>Deeper</dt><dd>Payloads carry only identifiers (<code>{"run_id": 42}</code>); consumers load the current state from the database, so a message can never carry stale data or secrets. <code>available_at</code> supports retry backoff, and <code>attempts</code> and <code>last_error</code> support diagnosis. A <em>partial</em> index (<code>WHERE published_at IS NULL</code>) covers only unsent rows, so the relay's query stays fast however many millions of messages have been sent.</dd>
+    <dt>In this project</dt><dd><code>OutboxMessage</code> in <code>runs/models.py</code>; used from Tasks 2 and 3.</dd>
+  </dl></details>
+
+  <h3>Phase 3a · Task 2: creating runs from PR events</h3>
+  <details><summary>Supersession vs. cancellation</summary><dl>
+    <dt>Simple</dt><dd>Superseded means newer code replaced the run. Cancelled means nobody needs the answer any more: the PR was closed or went back to draft.</dd>
+    <dt>Deeper</dt><dd>Both end the run immediately, inside the webhook's transaction, because the "one active run per PR" index blocks a new run until the old one is inactive. A worker mid-run isn't interrupted: its next write requires "still running, and I hold the lease", matches no row, and the worker stops. A separate <code>cancel_requested</code> flag turned out to be unnecessary and was removed before migration 0003 was ever applied.</dd>
+    <dt>In this project</dt><dd><code>_end_run</code> in <code>runs/service.py</code>.</dd>
+  </dl></details>
+  <details><summary>What counts as "already reviewed"</summary><dl>
+    <dt>Simple</dt><dd>One commit gets one answer, but a review that never finished doesn't count as an answer.</dd>
+    <dt>Deeper</dt><dd>A plain <code>pr:head_sha</code> key would block a PR that was closed mid-review and reopened at the same commit. So an active, completed or failed run means no new run, while a cancelled or superseded one allows it. Failed counts as answered so that repeated events can't cause an endless retry loop. The key is <code>pr:head_sha:n</code>, where n counts the attempts at that commit.</dd>
+    <dt>In this project</dt><dd><code>sync_runs</code> and <code>_create_run</code> in <code>runs/service.py</code>.</dd>
+  </dl></details>
+  <details><summary>A row lock that serializes decisions</summary><dl>
+    <dt>Simple</dt><dd>Two webhooks for the same PR take turns, so they can't both start a run.</dd>
+    <dt>Deeper</dt><dd>"Look, then insert" races. The PR upsert locks the PR row until commit, so the second webhook waits and then sees the first one's run. The handler also updates the repository row, so in practice all events for one repository take turns. That's fine while transactions last milliseconds and make no network calls. The unique index remains the backstop.</dd>
+    <dt>In this project</dt><dd><code>upsert_pull_request</code> in <code>github/store.py</code>; the four-thread test in <code>tests/integration/test_run_creation.py</code>.</dd>
+  </dl></details>
+  <details><summary>One transaction for the decision and its message</summary><dl>
+    <dt>Simple</dt><dd>The PR update, the run, its message and its audit row are saved together or not at all.</dd>
+    <dt>Deeper</dt><dd>This is the transactional outbox in use: there can't be a run without a message, or a message without a run. If any part fails, the PR update rolls back too, and the delivery stays stored as <code>failed</code> for replay.</dd>
+    <dt>In this project</dt><dd><code>handle_pull_request</code> calls <code>sync_runs</code> with its own session.</dd>
+  </dl></details>
+
+  <h3>Phase 3a · Task 3: the outbox relay and RabbitMQ</h3>
+  <details><summary>Publisher confirms</summary><dl>
+    <dt>Simple</dt><dd>Like a signed-for parcel: a message counts as sent only once RabbitMQ says "I have it".</dd>
+    <dt>Deeper</dt><dd>Without confirms, "sent" only means the bytes were written to a socket. Combined with the <code>mandatory</code> flag, a message that matches no queue raises an error instead of vanishing. Dramatiq has confirms off by default, and its queues aren't quorum queues by default either. Reading the library's source revealed both.</dd>
+    <dt>In this project</dt><dd><code>create_broker</code> and <code>QuorumRabbitmqBroker</code> in <code>runs/broker.py</code>.</dd>
+  </dl></details>
+  <details><summary>At-least-once: why duplicates are the safe choice</summary><dl>
+    <dt>Simple</dt><dd>If the relay crashes at the wrong moment, a message goes out twice rather than never.</dd>
+    <dt>Deeper</dt><dd>The relay publishes first and commits "sent" second. A crash in between leaves the row unsent, so it's sent again. The opposite order would lose messages. One message per transaction limits a crash to one duplicate, and idempotent workers ignore it.</dd>
+    <dt>In this project</dt><dd><code>relay_one</code> in <code>runs/relay.py</code>; the crash test in <code>tests/integration/test_relay.py</code>.</dd>
+  </dl></details>
+  <details><summary><code>FOR UPDATE SKIP LOCKED</code></summary><dl>
+    <dt>Simple</dt><dd>Two relays take tickets from one pile, and each skips a ticket the other is holding.</dd>
+    <dt>Deeper</dt><dd>The row stays locked while it's being published. Another relay doesn't wait for it but takes the next row. If the first relay dies, Postgres releases the lock and the row is available again, with no cleanup needed.</dd>
+    <dt>In this project</dt><dd>The claim query in <code>relay_one</code>.</dd>
+  </dl></details>
+  <details><summary>Surviving a broker outage</summary><dl>
+    <dt>Simple</dt><dd>If RabbitMQ is down, messages wait in Postgres and webhooks keep working.</dd>
+    <dt>Deeper</dt><dd>The API never talks to RabbitMQ; it only writes outbox rows. The relay retries with delays growing to 30 seconds and never drops a message. Connection timeouts are short because the relay holds a row lock while publishing, and RabbitMQ can also pause publishers when it's low on memory or disk.</dd>
+    <dt>In this project</dt><dd>Proven by the outage drill of 2026-12-08.</dd>
+  </dl></details>
+
+  <h3>Phase 3a · Task 4: the worker</h3>
+  <details><summary>Leases and heartbeats</summary><dl>
+    <dt>Simple</dt><dd>A worker borrows a run for 90 seconds, like a library loan, and keeps renewing it. If it crashes, the loan expires and another worker can take over.</dd>
+    <dt>Deeper</dt><dd>Claiming is one conditional <code>UPDATE</code>: take the run if it's queued, or if its lease is free or expired. Two workers can't both win, and duplicate messages find nothing to claim. A background thread renews the lease every 30 seconds, so long stages stay owned. All times come from the database clock, so worker clocks don't matter.</dd>
+    <dt>In this project</dt><dd><code>_claim</code> and <code>_heartbeat</code> in <code>runs/pipeline.py</code>.</dd>
+  </dl></details>
+  <details><summary>Fencing: no writes from the dead</summary><dl>
+    <dt>Simple</dt><dd>A worker that freezes, loses its run and then wakes up must not overwrite the new owner's work.</dd>
+    <dt>Deeper</dt><dd>A lease alone isn't enough, because the frozen worker doesn't know it expired. So every write first updates the run <code>WHERE lease_owner = me AND status = 'running'</code>, in the same transaction. No match means stop. Superseding or cancelling a run clears its lease, so those workers stop the same way. The owner ID is unique per execution, not per process.</dd>
+    <dt>In this project</dt><dd><code>_fence</code> in <code>runs/pipeline.py</code>.</dd>
+  </dl></details>
+  <details><summary>Checkpoints and the attempt limit</summary><dl>
+    <dt>Simple</dt><dd>Finished stages are never repeated, and a run gets three attempts.</dd>
+    <dt>Deeper</dt><dd>Each stage's result is committed when it finishes, so a resumed run continues from there. Later, that avoids paying twice for an AI call. Attempts are counted at the claim rather than on failure, because a run that kills its worker never reaches the error handling and would otherwise be retried forever.</dd>
+    <dt>In this project</dt><dd><code>_run_stages</code> and <code>MAX_ATTEMPTS</code>.</dd>
+  </dl></details>
+  <details><summary>Errors that travel: tracebacks inside queue messages</summary><dl>
+    <dt>Simple</dt><dd>Dramatiq copies the full error text of a failed job into the RabbitMQ message.</dd>
+    <dt>Deeper</dt><dd>Once stages process code, an error message could contain some of it, and it would then sit in a queue for days. Stage failures therefore leave the worker as a short error naming only the stage and the error type, with the original not attached. A test reads the dead-lettered message to prove it.</dd>
+    <dt>In this project</dt><dd><code>StageFailedError</code> in <code>runs/pipeline.py</code>.</dd>
+  </dl></details>
+
+  <h3>Phase 3a · Task 5: recovery</h3>
+  <details><summary>The recovery sweep</summary><dl>
+    <dt>Simple</dt><dd>A night watchman who looks for abandoned runs and puts them back in the queue.</dd>
+    <dt>Deeper</dt><dd>Every 30 seconds it finds runs whose lease expired, or that have had no lease and no progress for 10 minutes, and writes a new outbox message and an audit row for each. It never changes a run's status, so a wrong guess only creates a duplicate message, which workers ignore. It skips runs whose message is still unsent, so a broker outage doesn't pile up copies. Recovery takes about the 90-second lease plus one sweep.</dd>
+    <dt>In this project</dt><dd><code>runs/sweep.py</code>, run by the relay process.</dd>
+  </dl></details>
+  <details><summary>Comparing schemas instead of scripts</summary><dl>
+    <dt>Simple</dt><dd>Build one database from the migrations and one from the code, and check that they're the same.</dd>
+    <dt>Deeper</dt><dd><code>alembic check</code> ignores <code>CHECK</code> constraints. Asking Postgres to describe both databases compares what really exists, in one normalized form. The test was itself tested: a fake run state was added temporarily to prove that it fails when it should.</dd>
+    <dt>In this project</dt><dd><code>test_migrated_constraints_and_indexes_match_the_models</code>.</dd>
+  </dl></details>
+  <details><summary>Debugging lesson: the health check that could kill the server</summary><dl>
+    <dt>Simple</dt><dd>Checking RabbitMQ's health too early, as root, could stop it from starting at all.</dd>
+    <dt>Deeper</dt><dd>RabbitMQ's command-line tools create a shared key file if none exists. When a probe runs as root before the server has created it, the server, running as another user, can't read it and exits. It surfaced when a throwaway check container died unexpectedly. Reproducing it on purpose, once as root and once as the <code>rabbitmq</code> user, confirmed both the cause and the fix.</dd>
+    <dt>In this project</dt><dd><code>user: rabbitmq</code> in <code>compose.yaml</code>.</dd>
+  </dl></details>
 </section>
 
 <section id="files">
@@ -1455,6 +1565,16 @@ tests/                  unit/, integration/, evals/</pre>
         </ul>
         Only <code>github/client.py</code> imports httpx. The first run had 1 lint finding (a test-helper docstring).</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 2 · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 160 passed, 39 integration, rerun with Docker running.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 290 passed (10 new): abandoned runs re-queued once, healthy and finished runs left alone, the relay runs the sweep, the job time limit fits inside RabbitMQ's 30-minute acknowledgement timeout, and constraints and indexes match between migrations and models. That last test was proven by adding a fake run state: it failed, while <code>alembic check</code> did not.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 5</td><td class="mono">Kill drill on a temporary Compose stack</td><td><span class="badge s-verified">Pass</span> A live worker was killed with SIGKILL in stage 4. The sweep re-queued the run when its lease expired, and another worker completed it 99 s after the kill. Only the interrupted stage ran twice.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 5</td><td class="mono">GitHub Actions</td><td><span class="badge s-deferred">Not run</span> A new CI step sends a run through the relay, RabbitMQ and the worker. CI has not run on any Phase 2 or 3a code yet: no pull request is merged beyond Phase 1.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 4</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 280 passed (13 new): duplicates ignored, a crashed run resumes after its last checkpoint, a worker that lost its run can't write, failed stages retried, three attempts then failed (crashes included), heartbeats keep long stages owned, outbox to finished run through real RabbitMQ, and dead-lettered messages contain no stage error text.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 4</td><td class="mono">Full path on a temporary Compose stack</td><td><span class="badge s-verified">Pass</span> A run went from the database through the relay and RabbitMQ to the worker and completed all 7 placeholder stages. A deliberate duplicate message was ignored. The worker stopped cleanly in 3.7 s. Killing a worker mid-run on the live stack is part of Task 5.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 3</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 267 passed (11 new): order, retry delay, a crash after publishing sends a duplicate rather than losing the message, a second relay skips a locked row, a database error is survived, and a real RabbitMQ 4.4.1 quorum queue receives the message. mypy caught a crash for multi-node <code>RABBITMQ_URL</code> values; fixed.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 3</td><td class="mono">Outage drill on a temporary Compose stack</td><td><span class="badge s-verified">Pass</span> With RabbitMQ stopped, the API stayed ready and the relay kept retrying. After the restart the waiting message was delivered on attempt 5, and the message already in the queue had survived. The relay stopped cleanly in 0.8 s. Stack removed.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 2</td><td class="mono">pytest -m "not integration" · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 186 unit tests. These do not exercise run creation.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 2</td><td class="mono">uv run pytest (full) · ruff · format · mypy</td><td><span class="badge s-verified">Pass</span> 256 passed, 70 integration (14 new), run once Docker was started. Covers run creation, replay, supersession, cancellation, reopening, skipped PRs, rollback, and four simultaneous events creating one run (that test repeated 10 times, 10 passes). <code>alembic check</code> matches the edited migration 0003.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 3a · Task 1</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 242 passed, 56 integration. New: all 72 run and stage transition pairs; at most one active run per PR; finished runs don't block a new one; idempotency key unique; 6 consistency constraints; stage names unique per run; outbox defaults; audit correlation ID and redaction; audit rows roll back with the change; <code>UPDATE</code>/<code>DELETE</code> on <code>audit_events</code> rejected by the trigger. <code>alembic check</code>: models match 0003. Migration autogenerated against a throwaway container (removed); the append-only trigger was added by hand. The first run had 4 lint findings, now fixed.</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 2 · DoD</td><td class="mono">End-to-end demo: real dev App → smee.io → local API → Compose Postgres</td><td><span class="badge s-verified">Pass</span> 10 real deliveries, recorded and checked in the database:
         <ul>
           <li><code>installation.suspend</code> and <code>unsuspend</code> processed: installation 187841129 mirrored, <code>suspended_at</code> set then cleared from the snapshot.</li>
@@ -1505,6 +1625,14 @@ tests/                  unit/, integration/, evals/</pre>
     <li><strong>Real values in <code>.env.example</code>:</strong> placeholders restored on 2026-12-02; the real values remain only in the git-ignored <code>.env</code>. They were never committed (checked 2026-12-01 and 2026-12-02). <span class="badge s-verified">Fixed</span> Still open: <strong>rotate the dev webhook secret</strong>, which appeared in the chat transcript (owner action: GitHub App → General → Webhook secret, and <code>.env</code>). <span class="badge s-discuss">Open</span></li>
     <li><strong><code>updated_at</code> on raw SQL:</strong> every upsert in <code>github/store.py</code> sets it explicitly, and a test proves it advances. <span class="badge s-verified">Fixed 2026-12-03</span></li>
     <li><strong>Failed deliveries aren't replayed automatically yet:</strong> for example, a PR event processed before its installation event ends as <code>failed</code> / <code>unknown_installation</code>. It's stored with its payload for replay, but nothing replays it until the Phase 6 sweep. <span class="badge s-proposed">Planned in Phase 6</span></li>
+    <li><strong>A crashed worker's run wasn't picked up automatically:</strong> the recovery sweep now re-queues runs with an expired lease, and runs stuck without progress for 10 minutes. <span class="badge s-verified">Fixed 2026-12-08</span></li>
+    <li><strong>RabbitMQ could crash on its first start:</strong> an early health check running as root created a key file the server couldn't read. The Compose container now runs as the <code>rabbitmq</code> user. <span class="badge s-verified">Fixed 2026-12-08</span></li>
+    <li><strong>A superseded run finishes its current stage before stopping:</strong> its result is discarded, but the work is done. This matters once stages make paid AI calls (Phase 5). <span class="badge s-proposed">Revisit in Phase 5</span></li>
+    <li><strong>Published outbox rows are never deleted yet:</strong> they're small and the partial index keeps the relay fast. Add pruning with the other retention jobs. <span class="badge s-proposed">Planned in Phase 10</span></li>
+    <li><strong>Changing a PR's target branch doesn't start a new run:</strong> runs are matched by head commit only, so a retargeted PR keeps its old result. The base-branch gap is scheduled for Phase 6. <span class="badge s-proposed">Planned in Phase 6</span></li>
+    <li><strong>Uninstalling the App or removing a repository doesn't cancel active runs:</strong> harmless while stages are placeholders. Decide before Phase 3b, when runs start calling GitHub. <span class="badge s-discuss">Open</span></li>
+    <li><strong><code>alembic check</code> doesn't compare CHECK constraints:</strong> a test now compares every constraint and index between the migrated database and the models. State changes still need a migration, but forgetting one fails CI. <span class="badge s-verified">Fixed 2026-12-08</span></li>
+    <li><strong>The append-only trigger doesn't cover <code>TRUNCATE</code>:</strong> row triggers don't fire on it (test cleanup relies on this). A retention job must be designed with it in mind; production INSERT/SELECT-only permissions (ADR-0015) close the gap. <span class="badge s-proposed">Accepted for now</span></li>
     <li><strong>Webhook endpoint returns 500 when the database is down:</strong> GitHub handles it correctly (failed, redeliverable), but a deliberate 503 with one short log line would be cleaner than a full traceback. Seen in the 2026-12-04 demo. <span class="badge s-proposed">Follow-up</span></li>
     <li><strong>Dev App installed on a real private repository</strong> (<code>ssms-backend-fastapi</code>): today only PR metadata passes through the smee relay. Before Phase 4 reads code, consider a throwaway test repository, as the runbook advises. <span class="badge s-discuss">Owner decision</span></li>
     <li><strong>No retries on GitHub API calls yet:</strong> a transient 5xx or timeout fails the call. Retry with backoff (respecting <code>retry-after</code> and rate-limit reset) arrives with the job queue in Phase 3. <span class="badge s-proposed">Planned in Phase 3</span></li>
@@ -1543,6 +1671,12 @@ tests/                  unit/, integration/, evals/</pre>
   <div class="tablewrap"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="n">2026-12-08</td><td>Tasks 3 and 4 committed by the owner (<code>5f7189c</code>). Phase 3a Task 5 done locally: <code>runs/sweep.py</code>, a schema comparison test, a pipeline smoke step in CI, and a fix for RabbitMQ's first start. 290 tests pass and the kill drill passed. All of Phase 3a is built; it's complete once CI is green. 3 learning notes. Task 5 uncommitted.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a Task 4 done locally: <code>runs/pipeline.py</code> (leases, heartbeats, fencing, checkpoints, 7 placeholder stages), <code>runs/worker.py</code> (Dramatiq actor) and a <code>worker</code> Compose service. 280 tests pass, and the full path works in containers. 4 learning notes; 2 known issues. Uncommitted, with Task 3.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Tasks 1 and 2 committed by the owner (<code>68035ec</code>). Phase 3a Task 3 done locally: <code>runs/broker.py</code> (quorum queues, publisher confirms, short timeouts), <code>runs/relay.py</code>, optional <code>RABBITMQ_URL</code>, and <code>rabbitmq</code> and <code>relay</code> Compose services. 267 tests pass and the outage drill passed. 4 learning notes; 1 known issue. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a Task 2 verified: 256 tests pass with Docker running.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a Task 2 written, not yet verified (Docker stopped): <code>runs/service.py</code> starts, keeps, supersedes or cancels runs in the PR handler's transaction, with outbox messages and audit events. Unused <code>cancel_requested</code> removed from the unapplied migration 0003. 14 integration tests waiting to run; 4 learning notes; 2 known issues. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 2 committed and pushed by the owner (<code>a4f6a86</code>; no secrets tracked); CI runs once a PR is opened. Phase 3 approved (D19–D21). Phase 3a Task 1 done locally on <code>feature/phase-3a-run-pipeline</code>: run and stage state machines, <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and an append-only <code>audit_events</code> (migration 0003), <code>record_audit</code>. 242 tests pass. 4 learning notes; 2 new known issues. Uncommitted.</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 3 plan proposed: split into <strong>3a</strong> (durable run pipeline: runs, outbox, RabbitMQ + Dramatiq, worker leases and fencing, recovery, audit) and <strong>3b</strong> (first check run, GitHub retries, publish guard). Repository check: <strong>Phase 2 is not committed</strong> (no commits on <code>feature/phase-2-github-intake</code>, no remote branch, <code>origin/develop</code> still at the Phase 1 merge), so the reported green CI run cannot have covered Phase 2. Phase 2 stays "built and demonstrated, waiting for commit, push and CI"; the smoke run is also outstanding.</td></tr>
       <tr><td class="n">2026-12-04</td><td><strong>Phase 2 end-to-end demonstration passed</strong> with the real dev App: installation, repository and PR #219 mirrored from live webhooks; duplicates and ignored events behaved as designed. 4 learning notes from setup problems; 2 new known issues. Remaining before Phase 2 is complete: the owner's smoke run, then commit, push and a green CI run.</td></tr>
       <tr><td class="n">2026-12-04</td><td>Task 5: full suite passes with Docker (160 tests, 39 integration). Owner smoke run pending; then Phase 2's end-to-end demonstration.</td></tr>

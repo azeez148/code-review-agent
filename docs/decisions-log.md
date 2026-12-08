@@ -23,3 +23,6 @@ Owner decisions on open questions. Each entry links to its ADR. "Open" means no 
 | D16 | Who registers the dev GitHub App | Owner, following the runbook | **Owner**, with a test repository | 2026-12-01 | 0007 |
 | D17 | Domain for staging | Needed for staging only | **Later**, decided with the staging deploy | 2026-12-01 | 0020 |
 | D18 | Phase 2 plan | Five tasks (see the project record) | **Approved** | 2026-12-01 | |
+| D19 | Split Phase 3 | 3a durable run pipeline, 3b first check run | **Approved** | 2026-12-04 | 0005, 0006 |
+| D20 | Run policy defaults | Drafts wait until ready for review; forks need the manual trigger (Phase 6); bot authors skipped; closing a PR cancels its runs | **Approved as recommended** (configurable later) | 2026-12-04 | 0016 |
+| D21 | Repository for check runs (3b) | A throwaway test repository rather than `ssms-backend-fastapi` | **Later**, before 3b | | |
