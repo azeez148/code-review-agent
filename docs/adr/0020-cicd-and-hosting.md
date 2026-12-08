@@ -34,5 +34,10 @@ The owner chose GitHub Actions and proposed a Hostinger VPS, or Render for the b
 
 **Secrets:** CI holds only deploy credentials. Runtime secrets live only on the server.
 
+## Timing (owner decision, 2026-12-01)
+The first staging deploy is a separate phase, done only after all development phases are complete. Until then, development receives webhooks through smee.io and runs locally.
+- **Consequence:** problems that only appear on the real host (TLS, proxies, file permissions, memory) surface late.
+- **Mitigation:** keep the image and Compose setup identical to what staging will run, and keep the CI Compose smoke test.
+
 ## Consequences
 - **Option A:** we own patching and backups. In exchange we get full Docker control for the Phase 8 sandbox (gVisor).

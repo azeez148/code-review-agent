@@ -12,6 +12,15 @@ A GitHub App. Installation tokens are minted from an App JWT and cached until sh
 - **Events subscribed:** `pull_request`, `check_run`, `issue_comment`, `installation`, `installation_repositories`.
 - Separate Apps for dev, staging and production.
 
+## Client implementation (owner decision, 2026-12-01)
+A thin client of our own on `httpx`, with `PyJWT` + `cryptography` for the App JWT. It covers only the endpoints we use, with explicit timeouts, and tokens are never logged.
+- Rejected: `githubkit` (complete and typed, but a large dependency for a handful of calls).
+- Not used yet: `httpx2` (first release May 2026; revisit when it matures).
+
+**JWT issuer (verified in GitHub's docs, 2026-12-03):** the `iss` claim may be the App ID or the client ID, and the client ID is recommended. We use `GITHUB_APP_CLIENT_ID` when set and fall back to the App ID. Claims: RS256, `iat` backdated 60 s, `exp` ≤ 10 minutes (we use 9). API version header pinned to `2026-03-10`.
+
+`installation` and `installation_repositories` events are delivered to every GitHub App by default (verified in GitHub's webhook docs, 2026-12-01), so they need no subscription.
+
 ## Alternatives considered
 - **Personal access token:** tied to a user, too broad, long-lived.
 - **OAuth App:** acts as a user and cannot create check runs. The check-run API is only available to GitHub Apps (verified).

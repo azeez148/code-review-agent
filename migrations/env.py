@@ -21,6 +21,7 @@ Boundaries:
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+import review_agent.db.models  # noqa: F401  - registers every table on Base.metadata
 from review_agent.db.base import Base
 from review_agent.log import configure_logging
 from review_agent.settings import get_settings
