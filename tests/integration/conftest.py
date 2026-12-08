@@ -22,7 +22,16 @@ POSTGRES_IMAGE = "postgres:17-alpine"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Every application table, children first. Extend when a migration adds tables.
-APP_TABLES = ("pull_requests", "repositories", "installations", "webhook_deliveries")
+APP_TABLES = (
+    "review_stages",
+    "review_runs",
+    "outbox_messages",
+    "audit_events",
+    "pull_requests",
+    "repositories",
+    "installations",
+    "webhook_deliveries",
+)
 
 
 def alembic_config(database_url: str) -> Config:

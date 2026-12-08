@@ -832,7 +832,7 @@ html { scroll-behavior: smooth; }
 
 <section id="phase3">
   <h2>Phase 3 plan: from "PR recorded" to "review run executed"</h2>
-  <p><span class="badge s-discuss">Awaiting approval</span> <strong>Objective:</strong> when a PR is opened or updated, create a review run, deliver it reliably to a worker, and execute its stages (placeholder stages for now) with crash recovery, supersession and cancellation, ending with an <code>ai-review</code> check run on the PR. This is the walking skeleton later phases fill in, one stage at a time.</p>
+  <p><span class="badge s-approved">Approved 2026-12-04 (D19–D21)</span> <span class="badge s-inprogress">3a: Tasks 1–2 of 5 done locally</span> Branch <code>feature/phase-3a-run-pipeline</code>, stacked on Phase 2 (<code>a4f6a86</code>) because Phase 2 isn't merged into <code>develop</code> yet; rebase after it merges. <strong>Objective:</strong> when a PR is opened or updated, create a review run, deliver it reliably to a worker, and execute its stages (placeholder stages for now) with crash recovery, supersession and cancellation, ending with an <code>ai-review</code> check run on the PR. This is the walking skeleton later phases fill in, one stage at a time.</p>
   <p><strong>Proposed split:</strong> <strong>3a, the durable run pipeline</strong> (detailed below; infrastructure only, nothing written to GitHub) and <strong>3b, the first check run</strong> (check-run publishing, GitHub call retries with backoff, the publish guard that re-checks the head SHA, and 503 instead of 500 when the database is down). 3b writes to GitHub, so it depends on the owner's choice of target repository.</p>
   <h3>Concepts taught before starting 3a</h3>
   <p>State machines as pure functions; the transactional outbox and at-least-once delivery; brokers, acknowledgements and dead-letter queues; leases, heartbeats and fencing; idempotent consumers; <code>SELECT … FOR UPDATE SKIP LOCKED</code>; supersession vs. cancellation; testing crashes deliberately.</p>
@@ -840,8 +840,8 @@ html { scroll-behavior: smooth; }
   <div class="tablewrap"><table>
     <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
     <tbody>
-      <tr><td class="n">1</td><td>Run model and state machine</td><td class="mono">runs/{models,states}.py; audit/{models,events}.py; migration 0003</td><td>Tables <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and <code>audit_events</code>. A pure transition function rejects illegal moves, and constraints back it up. A partial unique index allows at most one active run per PR. Audit rows are append-only.</td></tr>
-      <tr><td class="n">2</td><td>Create runs from PR events</td><td class="mono">runs/service.py; webhooks/handlers.py</td><td>In the same transaction as the PR upsert: apply the run policy, supersede older active runs, insert the run and its outbox row.
+      <tr><td class="n">1 ✓</td><td>Run model and state machine <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">runs/{models,states}.py; audit/{models,events}.py; migration 0003; log.redact_structure (now public)</td><td>Tables <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and <code>audit_events</code>. A pure transition function rejects illegal moves, and constraints back it up. A partial unique index allows at most one active run per PR. Audit rows are append-only.</td></tr>
+      <tr><td class="n">2</td><td>Create runs from PR events <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">runs/service.py; webhooks/handlers.py</td><td>In the same transaction as the PR upsert: apply the run policy, supersede older active runs, insert the run and its outbox row.
         <ul>
           <li>A new head SHA creates exactly one run; a replayed event creates none.</li>
           <li>A newer push supersedes the older run; closing the PR cancels it.</li>
@@ -1373,6 +1373,55 @@ html { scroll-behavior: smooth; }
     <dt>Deeper</dt><dd>When an installation redelivery seemed to vanish, the first theory was a 401, from an old signature after the secret rotation. The logs refuted it: no 401 at all, and the redeliveries had been of PR events, which correctly came back as <code>duplicate</code>. The real cause was that no installation event had ever been sent. Suspending and unsuspending the installation produced fresh, correctly signed events.</dd>
     <dt>In this project</dt><dd>Deliveries <code>92ad0c8e</code> (suspend) and <code>954751ca</code> (unsuspend), processed.</dd>
   </dl></details>
+
+  <h3>Phase 3a · Task 1: the run model</h3>
+  <details><summary>A review run as a state machine</summary><dl>
+    <dt>Simple</dt><dd>A run is one review of one PR at one commit, always in exactly one state, and only certain moves between states are allowed.</dd>
+    <dt>Deeper</dt><dd>States: <code>queued → running → completed | failed</code>, plus <code>cancelled</code> and <code>superseded</code> from either active state. Terminal states have no exits, so a late or revived worker can never resurrect a finished run. There's deliberately no <code>running → queued</code>: a crashed worker's run stays <code>running</code>, its lease expires, and another worker resumes it. Stages have their own machine: succeeded and skipped stages are checkpoints that are never repeated; a stage left running by a crash is re-run with a higher attempt count.</dd>
+    <dt>In this project</dt><dd><code>runs/states.py</code>; <code>tests/unit/test_run_states.py</code> checks all 72 state pairs against a written-down table.</dd>
+  </dl></details>
+  <details><summary>Pure transition functions, with constraints as the backstop</summary><dl>
+    <dt>Simple</dt><dd>The rules live in plain functions with no database, so they're easy to test, and the database enforces the critical ones a second time.</dd>
+    <dt>Deeper</dt><dd>Services call <code>check_run_transition</code> before writing. The database then catches whatever slips through:
+      <ul>
+        <li><strong>A partial unique index</strong> (<code>UNIQUE (pull_request_id) WHERE status IN ('queued','running')</code>) makes "one active run per PR" impossible to violate, even for two racing requests, while allowing any number of finished runs.</li>
+        <li><strong>Check constraints</strong> keep fields consistent: an outcome only when completed, lease owner and expiry together, <code>finished_at</code> for terminal runs.</li>
+      </ul>
+      The constraint text is generated from the same enums as the code. Limitation: <code>alembic check</code> doesn't compare check constraints, so enum changes need a migration by rule (known issue).</dd>
+    <dt>In this project</dt><dd><code>runs/models.py</code> (<code>_sql_in</code>), migration <code>0003</code>, <code>tests/integration/test_runs_schema.py</code>.</dd>
+  </dl></details>
+  <details><summary>An append-only audit trail</summary><dl>
+    <dt>Simple</dt><dd>A permanent, queryable record of who did what and when, which nobody can quietly edit.</dd>
+    <dt>Deeper</dt><dd>Audit rows are written in the <em>same transaction</em> as the change they describe, so both commit or neither does (a test proves the rollback). A database trigger raises on any <code>UPDATE</code> or <code>DELETE</code>. Autogenerate can't see triggers, so this was added to the migration by hand. <code>details</code> passes through the log redaction, and the request ID becomes the <code>correlation_id</code>, linking audit rows to log lines. The installation is stored as GitHub's ID, not a foreign key, so the trail outlives purged data.</dd>
+    <dt>In this project</dt><dd><code>audit/models.py</code>, <code>audit/events.py</code> (<code>record_audit</code>), the trigger in migration <code>0003</code>.</dd>
+  </dl></details>
+  <details><summary>The outbox table and partial indexes</summary><dl>
+    <dt>Simple</dt><dd>A table of "messages still to send", written together with the change that caused them.</dd>
+    <dt>Deeper</dt><dd>Payloads carry only identifiers (<code>{"run_id": 42}</code>); consumers load the current state from the database, so a message can never carry stale data or secrets. <code>available_at</code> supports retry backoff, and <code>attempts</code> and <code>last_error</code> support diagnosis. A <em>partial</em> index (<code>WHERE published_at IS NULL</code>) covers only unsent rows, so the relay's query stays fast however many millions of messages have been sent.</dd>
+    <dt>In this project</dt><dd><code>OutboxMessage</code> in <code>runs/models.py</code>; used from Tasks 2 and 3.</dd>
+  </dl></details>
+
+  <h3>Phase 3a · Task 2: creating runs from PR events</h3>
+  <details><summary>Supersession vs. cancellation</summary><dl>
+    <dt>Simple</dt><dd>Superseded means newer code replaced the run. Cancelled means nobody needs the answer any more: the PR was closed or went back to draft.</dd>
+    <dt>Deeper</dt><dd>Both end the run immediately, inside the webhook's transaction, because the "one active run per PR" index blocks a new run until the old one is inactive. A worker mid-run isn't interrupted: its next write requires "still running, and I hold the lease", matches no row, and the worker stops. A separate <code>cancel_requested</code> flag turned out to be unnecessary and was removed before migration 0003 was ever applied.</dd>
+    <dt>In this project</dt><dd><code>_end_run</code> in <code>runs/service.py</code>.</dd>
+  </dl></details>
+  <details><summary>What counts as "already reviewed"</summary><dl>
+    <dt>Simple</dt><dd>One commit gets one answer, but a review that never finished doesn't count as an answer.</dd>
+    <dt>Deeper</dt><dd>A plain <code>pr:head_sha</code> key would block a PR that was closed mid-review and reopened at the same commit. So an active, completed or failed run means no new run, while a cancelled or superseded one allows it. Failed counts as answered so that repeated events can't cause an endless retry loop. The key is <code>pr:head_sha:n</code>, where n counts the attempts at that commit.</dd>
+    <dt>In this project</dt><dd><code>sync_runs</code> and <code>_create_run</code> in <code>runs/service.py</code>.</dd>
+  </dl></details>
+  <details><summary>A row lock that serializes decisions</summary><dl>
+    <dt>Simple</dt><dd>Two webhooks for the same PR take turns, so they can't both start a run.</dd>
+    <dt>Deeper</dt><dd>"Look, then insert" races. The PR upsert locks the PR row until commit, so the second webhook waits and then sees the first one's run. The handler also updates the repository row, so in practice all events for one repository take turns. That's fine while transactions last milliseconds and make no network calls. The unique index remains the backstop.</dd>
+    <dt>In this project</dt><dd><code>upsert_pull_request</code> in <code>github/store.py</code>; the four-thread test in <code>tests/integration/test_run_creation.py</code>.</dd>
+  </dl></details>
+  <details><summary>One transaction for the decision and its message</summary><dl>
+    <dt>Simple</dt><dd>The PR update, the run, its message and its audit row are saved together or not at all.</dd>
+    <dt>Deeper</dt><dd>This is the transactional outbox in use: there can't be a run without a message, or a message without a run. If any part fails, the PR update rolls back too, and the delivery stays stored as <code>failed</code> for replay.</dd>
+    <dt>In this project</dt><dd><code>handle_pull_request</code> calls <code>sync_runs</code> with its own session.</dd>
+  </dl></details>
 </section>
 
 <section id="files">
@@ -1455,6 +1504,9 @@ tests/                  unit/, integration/, evals/</pre>
         </ul>
         Only <code>github/client.py</code> imports httpx. The first run had 1 lint finding (a test-helper docstring).</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 2 · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 160 passed, 39 integration, rerun with Docker running.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 2</td><td class="mono">pytest -m "not integration" · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 186 unit tests. These do not exercise run creation.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a · Task 2</td><td class="mono">uv run pytest (full) · ruff · format · mypy</td><td><span class="badge s-verified">Pass</span> 256 passed, 70 integration (14 new), run once Docker was started. Covers run creation, replay, supersession, cancellation, reopening, skipped PRs, rollback, and four simultaneous events creating one run (that test repeated 10 times, 10 passes). <code>alembic check</code> matches the edited migration 0003.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 3a · Task 1</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 242 passed, 56 integration. New: all 72 run and stage transition pairs; at most one active run per PR; finished runs don't block a new one; idempotency key unique; 6 consistency constraints; stage names unique per run; outbox defaults; audit correlation ID and redaction; audit rows roll back with the change; <code>UPDATE</code>/<code>DELETE</code> on <code>audit_events</code> rejected by the trigger. <code>alembic check</code>: models match 0003. Migration autogenerated against a throwaway container (removed); the append-only trigger was added by hand. The first run had 4 lint findings, now fixed.</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 2 · DoD</td><td class="mono">End-to-end demo: real dev App → smee.io → local API → Compose Postgres</td><td><span class="badge s-verified">Pass</span> 10 real deliveries, recorded and checked in the database:
         <ul>
           <li><code>installation.suspend</code> and <code>unsuspend</code> processed: installation 187841129 mirrored, <code>suspended_at</code> set then cleared from the snapshot.</li>
@@ -1505,6 +1557,10 @@ tests/                  unit/, integration/, evals/</pre>
     <li><strong>Real values in <code>.env.example</code>:</strong> placeholders restored on 2026-12-02; the real values remain only in the git-ignored <code>.env</code>. They were never committed (checked 2026-12-01 and 2026-12-02). <span class="badge s-verified">Fixed</span> Still open: <strong>rotate the dev webhook secret</strong>, which appeared in the chat transcript (owner action: GitHub App → General → Webhook secret, and <code>.env</code>). <span class="badge s-discuss">Open</span></li>
     <li><strong><code>updated_at</code> on raw SQL:</strong> every upsert in <code>github/store.py</code> sets it explicitly, and a test proves it advances. <span class="badge s-verified">Fixed 2026-12-03</span></li>
     <li><strong>Failed deliveries aren't replayed automatically yet:</strong> for example, a PR event processed before its installation event ends as <code>failed</code> / <code>unknown_installation</code>. It's stored with its payload for replay, but nothing replays it until the Phase 6 sweep. <span class="badge s-proposed">Planned in Phase 6</span></li>
+    <li><strong>Changing a PR's target branch doesn't start a new run:</strong> runs are matched by head commit only, so a retargeted PR keeps its old result. The base-branch gap is scheduled for Phase 6. <span class="badge s-proposed">Planned in Phase 6</span></li>
+    <li><strong>Uninstalling the App or removing a repository doesn't cancel active runs:</strong> harmless while stages are placeholders. Decide before Phase 3b, when runs start calling GitHub. <span class="badge s-discuss">Open</span></li>
+    <li><strong><code>alembic check</code> doesn't compare CHECK constraints:</strong> adding a value to <code>RunStatus</code> (or another state enum) changes the model's constraint text but not the database's, and the drift check stays green. Rule: every state-enum change needs a migration. A test comparing the database's constraint definitions with the models' is proposed for Phase 3a Task 5. <span class="badge s-proposed">Planned</span></li>
+    <li><strong>The append-only trigger doesn't cover <code>TRUNCATE</code>:</strong> row triggers don't fire on it (test cleanup relies on this). A retention job must be designed with it in mind; production INSERT/SELECT-only permissions (ADR-0015) close the gap. <span class="badge s-proposed">Accepted for now</span></li>
     <li><strong>Webhook endpoint returns 500 when the database is down:</strong> GitHub handles it correctly (failed, redeliverable), but a deliberate 503 with one short log line would be cleaner than a full traceback. Seen in the 2026-12-04 demo. <span class="badge s-proposed">Follow-up</span></li>
     <li><strong>Dev App installed on a real private repository</strong> (<code>ssms-backend-fastapi</code>): today only PR metadata passes through the smee relay. Before Phase 4 reads code, consider a throwaway test repository, as the runbook advises. <span class="badge s-discuss">Owner decision</span></li>
     <li><strong>No retries on GitHub API calls yet:</strong> a transient 5xx or timeout fails the call. Retry with backoff (respecting <code>retry-after</code> and rate-limit reset) arrives with the job queue in Phase 3. <span class="badge s-proposed">Planned in Phase 3</span></li>
@@ -1543,6 +1599,9 @@ tests/                  unit/, integration/, evals/</pre>
   <div class="tablewrap"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a Task 2 verified: 256 tests pass with Docker running.</td></tr>
+      <tr><td class="n">2026-12-08</td><td>Phase 3a Task 2 written, not yet verified (Docker stopped): <code>runs/service.py</code> starts, keeps, supersedes or cancels runs in the PR handler's transaction, with outbox messages and audit events. Unused <code>cancel_requested</code> removed from the unapplied migration 0003. 14 integration tests waiting to run; 4 learning notes; 2 known issues. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-04</td><td>Phase 2 committed and pushed by the owner (<code>a4f6a86</code>; no secrets tracked); CI runs once a PR is opened. Phase 3 approved (D19–D21). Phase 3a Task 1 done locally on <code>feature/phase-3a-run-pipeline</code>: run and stage state machines, <code>review_runs</code>, <code>review_stages</code>, <code>outbox_messages</code> and an append-only <code>audit_events</code> (migration 0003), <code>record_audit</code>. 242 tests pass. 4 learning notes; 2 new known issues. Uncommitted.</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 3 plan proposed: split into <strong>3a</strong> (durable run pipeline: runs, outbox, RabbitMQ + Dramatiq, worker leases and fencing, recovery, audit) and <strong>3b</strong> (first check run, GitHub retries, publish guard). Repository check: <strong>Phase 2 is not committed</strong> (no commits on <code>feature/phase-2-github-intake</code>, no remote branch, <code>origin/develop</code> still at the Phase 1 merge), so the reported green CI run cannot have covered Phase 2. Phase 2 stays "built and demonstrated, waiting for commit, push and CI"; the smoke run is also outstanding.</td></tr>
       <tr><td class="n">2026-12-04</td><td><strong>Phase 2 end-to-end demonstration passed</strong> with the real dev App: installation, repository and PR #219 mirrored from live webhooks; duplicates and ignored events behaved as designed. 4 learning notes from setup problems; 2 new known issues. Remaining before Phase 2 is complete: the owner's smoke run, then commit, push and a green CI run.</td></tr>
       <tr><td class="n">2026-12-04</td><td>Task 5: full suite passes with Docker (160 tests, 39 integration). Owner smoke run pending; then Phase 2's end-to-end demonstration.</td></tr>

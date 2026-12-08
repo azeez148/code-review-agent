@@ -94,6 +94,15 @@ def _redact_value(value: object, depth: int = 0) -> object:
     return value
 
 
+def redact_structure(value: object) -> object:
+    """Redact secret-looking keys and values inside a JSON-like structure.
+
+    The same rules as the log pipeline, for other places that persist free-form data
+    (the audit trail's ``details``).
+    """
+    return _redact_value(value)
+
+
 def redact_secrets(_logger: WrappedLogger, _method_name: str, event_dict: EventDict) -> EventDict:
     """Structlog processor that redacts sensitive keys and secret-shaped values.
 
