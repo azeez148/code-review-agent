@@ -70,6 +70,9 @@ services:
   rabbitmq:
     image: rabbitmq:4-management-alpine@sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089
     hostname: rabbitmq # fixed: RabbitMQ stores its data under the node's hostname
+    # As root, an early health check can create the Erlang cookie with permissions the
+    # server cannot read, which crashes the first start.
+    user: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: review_agent
       RABBITMQ_DEFAULT_PASS: review_agent

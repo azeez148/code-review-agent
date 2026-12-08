@@ -8,7 +8,8 @@ Owns:
     Claiming rows, retry delays, and the ``python -m review_agent.runs.relay`` process.
 
 Does not own:
-    Writing outbox rows (``runs.service``) or broker details (``runs.broker``).
+    Writing outbox rows (``runs.service``), broker details (``runs.broker``), or what
+    the recovery sweep does (``runs.sweep``); this process only runs it periodically.
 
 Boundaries:
     One message per transaction, with its row locked while publishing: concurrent
@@ -18,6 +19,7 @@ Boundaries:
 
 import signal
 import threading
+import time
 from collections.abc import Callable
 from datetime import timedelta
 from enum import StrEnum
@@ -31,6 +33,7 @@ from review_agent.db.engine import create_db_engine, create_session_factory, tra
 from review_agent.log import configure_logging, get_logger
 from review_agent.runs.broker import create_broker, to_message
 from review_agent.runs.models import OutboxMessage
+from review_agent.runs.sweep import SWEEP_INTERVAL_S, sweep_once
 from review_agent.settings import get_settings
 
 POLL_INTERVAL_S: Final = 1.0
@@ -90,9 +93,16 @@ def run_relay(
     stop: threading.Event,
     poll_interval_s: float = POLL_INTERVAL_S,
 ) -> None:
-    """Relay messages until ``stop`` is set, surviving database outages."""
+    """Relay messages and sweep for abandoned runs until ``stop`` is set.
+
+    Survives database outages: both jobs simply try again.
+    """
+    next_sweep = time.monotonic()
     while not stop.is_set():
         try:
+            if time.monotonic() >= next_sweep:
+                next_sweep = time.monotonic() + SWEEP_INTERVAL_S
+                sweep_once(session_factory)
             result = relay_one(session_factory, publish)
         except SQLAlchemyError as exc:
             _log.warning("relay_database_error", error_type=type(exc).__name__)

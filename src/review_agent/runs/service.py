@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from review_agent.audit.events import record_audit
 from review_agent.audit.models import AuditEvent
-from review_agent.github.models import PullRequest
+from review_agent.github.models import Installation, PullRequest, Repository
 from review_agent.runs.models import OutboxMessage, ReviewRun
 from review_agent.runs.states import ACTIVE_RUN_STATUSES, RunStatus, check_run_transition
 
@@ -35,6 +35,17 @@ REVIEW_RUN_TOPIC: Final = "review_run"
 # These runs gave their commit an answer. Failed runs count, so a repeated event cannot
 # cause an endless automatic retry loop. Cancelled and superseded runs never finished.
 _ANSWERED: Final = (RunStatus.COMPLETED, RunStatus.FAILED)
+
+
+def installation_id_of(session: Session, run_id: int) -> int | None:
+    """Return the GitHub installation (tenant) a run belongs to, for audit events."""
+    return session.scalar(
+        select(Installation.github_installation_id)
+        .join(Repository)
+        .join(PullRequest)
+        .join(ReviewRun, ReviewRun.pull_request_id == PullRequest.id)
+        .where(ReviewRun.id == run_id)
+    )
 
 
 def skip_reason(pr: PullRequest) -> str | None:

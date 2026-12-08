@@ -33,9 +33,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from review_agent.audit.events import record_audit
 from review_agent.db.engine import transaction
-from review_agent.github.models import Installation, PullRequest, Repository
 from review_agent.log import get_logger
 from review_agent.runs.models import ReviewRun, ReviewStage
+from review_agent.runs.service import installation_id_of
 from review_agent.runs.states import (
     RunOutcome,
     RunStatus,
@@ -316,19 +316,12 @@ def _finish(
         lease_owner=None,
         lease_expires_at=None,
     )
-    installation_id = session.scalar(
-        select(Installation.github_installation_id)
-        .join(Repository)
-        .join(PullRequest)
-        .join(ReviewRun, ReviewRun.pull_request_id == PullRequest.id)
-        .where(ReviewRun.id == run_id)
-    )
     record_audit(
         session,
         action=f"review_run_{target.value}",
         resource_type="review_run",
         resource_id=run_id,
         outcome="success" if completed else "failure",
-        github_installation_id=installation_id,
+        github_installation_id=installation_id_of(session, run_id),
         details=details,
     )

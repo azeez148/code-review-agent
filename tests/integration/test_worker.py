@@ -10,6 +10,7 @@ import dramatiq
 import pytest
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session, sessionmaker
+from testcontainers.community.rabbitmq import RabbitMqContainer
 
 from review_agent.audit.models import AuditEvent
 from review_agent.db.engine import create_session_factory, transaction
@@ -22,6 +23,7 @@ from review_agent.runs.broker import (
 )
 from review_agent.runs.models import OutboxMessage, ReviewRun, ReviewStage
 from review_agent.runs.pipeline import (
+    LEASE_S,
     MAX_ATTEMPTS,
     STAGES,
     ExecutionResult,
@@ -31,7 +33,7 @@ from review_agent.runs.pipeline import (
 )
 from review_agent.runs.relay import relay_one
 from review_agent.runs.service import sync_runs
-from review_agent.runs.worker import declare_actor
+from review_agent.runs.worker import TIME_LIMIT_MS, declare_actor
 from review_agent.settings import Settings
 
 pytestmark = pytest.mark.integration
@@ -311,3 +313,13 @@ def test_exhausted_retries_reach_the_dead_letter_queue_without_the_error_text(
     assert json.loads(body)["options"]["retries"] == MAX_ATTEMPTS - 1
     assert b"StageFailedError" in body
     assert b"SECRET CODE" not in body
+
+
+def test_job_time_limit_fits_inside_rabbitmqs_acknowledgement_timeout(
+    rabbitmq: RabbitMqContainer,
+) -> None:
+    command = ["rabbitmqctl", "eval", "application:get_env(rabbit, consumer_timeout)."]
+    output = rabbitmq.exec(command).output.decode()
+
+    timeout_ms = int(output.strip().removeprefix("{ok,").removesuffix("}"))
+    assert timeout_ms > TIME_LIMIT_MS + LEASE_S * 1000
