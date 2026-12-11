@@ -6,11 +6,12 @@ Responsibility:
 
 Owns:
     The run policy (``skip_reason``), run creation with its outbox message, ending
-    runs early, and the audit events for those decisions.
+    runs early, asking for their checks to be closed, and the audit events for those
+    decisions.
 
 Does not own:
-    Applying PR snapshots (``github.store``), publishing outbox rows (Task 3) or
-    executing runs (Task 4).
+    Applying PR snapshots (``github.store``), publishing outbox rows
+    (``runs.relay``), executing runs (``runs.pipeline``) or calling GitHub.
 
 Boundaries:
     Everything happens in the caller's transaction, and the caller must hold the PR
@@ -19,9 +20,10 @@ Boundaries:
     no row, which is how it learns to stop.
 """
 
+from collections.abc import Collection
 from typing import Any, Final
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from review_agent.audit.events import record_audit
@@ -31,6 +33,7 @@ from review_agent.runs.models import OutboxMessage, ReviewRun
 from review_agent.runs.states import ACTIVE_RUN_STATUSES, RunStatus, check_run_transition
 
 REVIEW_RUN_TOPIC: Final = "review_run"
+CLOSE_CHECK_TOPIC: Final = "close_check"
 
 # These runs gave their commit an answer. Failed runs count, so a repeated event cannot
 # cause an endless automatic retry loop. Cancelled and superseded runs never finished.
@@ -48,8 +51,50 @@ def installation_id_of(session: Session, run_id: int) -> int | None:
     )
 
 
-def skip_reason(pr: PullRequest) -> str | None:
+def request_check_close(session: Session, run_id: int) -> None:
+    """Ask a worker to close the check of a run that ended without a result.
+
+    An outbox message in the caller's transaction: it is sent only if the run really
+    ended, and nothing here waits for GitHub.
+    """
+    session.add(OutboxMessage(topic=CLOSE_CHECK_TOPIC, payload={"run_id": run_id}))
+
+
+def cancel_inaccessible_runs(
+    session: Session, github_installation_id: int, *, delivery_id: str | None = None
+) -> None:
+    """Cancel an installation's active runs in repositories we can no longer access.
+
+    Access is lost when the App is uninstalled or suspended, or a repository is removed.
+    Left alone, those runs would fail, and a failed run counts as an answer: the commit
+    would not be reviewed if access came back.
+    """
+    context = {"github_installation_id": github_installation_id, "delivery_id": delivery_id}
+    runs = session.scalars(
+        select(ReviewRun)
+        .join(PullRequest, ReviewRun.pull_request_id == PullRequest.id)
+        .join(Repository, PullRequest.repository_id == Repository.id)
+        .join(Installation, Repository.installation_id == Installation.id)
+        .where(
+            Installation.github_installation_id == github_installation_id,
+            ReviewRun.status.in_(ACTIVE_RUN_STATUSES),
+            or_(
+                Installation.deleted_at.is_not(None),
+                Installation.suspended_at.is_not(None),
+                Repository.removed_at.is_not(None),
+            ),
+        )
+        .order_by(ReviewRun.id)
+        .with_for_update(of=ReviewRun)
+    ).all()
+    for run in runs:
+        _end_run(session, run, RunStatus.CANCELLED, "access_lost", context)
+
+
+def skip_reason(pr: PullRequest, review_repositories: Collection[str]) -> str | None:
     """Return why an open PR gets no automatic run, or ``None`` if it should (D20)."""
+    if pr.repository.full_name.lower() not in review_repositories:
+        return "repository_not_enabled"
     if pr.is_fork:
         return "fork"
     if pr.author_type == "Bot":
@@ -64,11 +109,13 @@ def sync_runs(
     pull_request_id: int,
     *,
     github_installation_id: int,
+    review_repositories: Collection[str],
     delivery_id: str | None = None,
 ) -> ReviewRun | None:
     """Make the PR's runs match its current state; return a run only if one was created.
 
-    Safe to call repeatedly: an unchanged PR changes nothing.
+    ``review_repositories`` is the allowlist, in lower case; repositories outside it get
+    no runs. Safe to call repeatedly: an unchanged PR changes nothing.
     """
     pr = session.get_one(PullRequest, pull_request_id, populate_existing=True)
     context = {"github_installation_id": github_installation_id, "delivery_id": delivery_id}
@@ -86,7 +133,7 @@ def sync_runs(
             _end_run(session, active, RunStatus.CANCELLED, "pull_request_closed", context)
         return None
 
-    reason = skip_reason(pr)
+    reason = skip_reason(pr, review_repositories)
     if reason is not None:
         if active is not None:
             _end_run(session, active, RunStatus.CANCELLED, reason, context)
@@ -160,6 +207,8 @@ def _end_run(
     run.finished_at = func.now()
     run.lease_owner = None
     run.lease_expires_at = None
+    if run.started_at is not None:  # otherwise no worker can have opened a check
+        request_check_close(session, run.id)
     session.flush()
     record_audit(
         session,

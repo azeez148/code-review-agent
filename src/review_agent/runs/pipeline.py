@@ -6,11 +6,11 @@ Responsibility:
 
 Owns:
     Leases and heartbeats, fenced writes, stage checkpoints, the attempt limit, and
-    the stage list (placeholders until Phases 4 and 5).
+    the stage list (review stages are placeholders until Phases 4 and 5).
 
 Does not own:
-    Message delivery and retry timing (``runs.worker``) or ending runs early
-    (``runs.service``).
+    Message delivery and retry timing (``runs.worker``), GitHub checks
+    (``runs.publisher``) or ending runs because of an event (``runs.service``).
 
 Boundaries:
     Every write starts with ``_fence``: still running, and the lease is ours. Stages
@@ -35,7 +35,7 @@ from review_agent.audit.events import record_audit
 from review_agent.db.engine import transaction
 from review_agent.log import get_logger
 from review_agent.runs.models import ReviewRun, ReviewStage
-from review_agent.runs.service import installation_id_of
+from review_agent.runs.service import installation_id_of, request_check_close
 from review_agent.runs.states import (
     RunOutcome,
     RunStatus,
@@ -62,24 +62,34 @@ def _placeholder(_run_id: int) -> dict[str, Any]:
     return {"placeholder": True}
 
 
-STAGES: Final = tuple(
-    Stage(name, _placeholder)
-    for name in (
+def create_stages(
+    open_check: Callable[[int], dict[str, Any]] = _placeholder,
+    publish: Callable[[int], dict[str, Any]] = _placeholder,
+) -> tuple[Stage, ...]:
+    """Return the stages in order; without arguments, nothing is written to GitHub."""
+    review = (
         "resolve_config",
         "compute_scope",
         "build_context",
         "primary_review",
         "finalize_findings",
         "evaluate_policy",
-        "publish",
     )
-)
+    return (
+        Stage("open_check", open_check),
+        *(Stage(name, _placeholder) for name in review),
+        Stage("publish", publish),
+    )
+
+
+STAGES: Final = create_stages()
 
 
 class ExecutionResult(StrEnum):
     """How an execution ended; all of these mean the message is finished with."""
 
     COMPLETED = "completed"
+    STOPPED = "stopped"  # a stage found that the run is no longer wanted
     FAILED = "failed"  # the attempt limit was already used up, e.g. by crashes
     NOT_CLAIMED = "not_claimed"  # a duplicate: finished, or owned by another worker
     LEASE_LOST = "lease_lost"  # superseded, cancelled, or taken over meanwhile
@@ -87,6 +97,19 @@ class ExecutionResult(StrEnum):
 
 class LeaseLostError(Exception):
     """This worker no longer owns the run and must not write to it."""
+
+
+class StopRunError(Exception):
+    """Raised by a stage to end the run now: it is no longer wanted, and nothing failed.
+
+    ``reason`` is stored in the audit trail, so it must be a short fixed code.
+    """
+
+    def __init__(self, status: RunStatus, reason: str) -> None:
+        """End the run as ``status``: superseded or cancelled."""
+        self.status = status
+        self.reason = reason
+        super().__init__(reason)
 
 
 class StageFailedError(Exception):
@@ -126,7 +149,8 @@ def execute_run(
                 _finish(session, run_id, owner, RunStatus.FAILED, {"reason": "attempts_exhausted"})
             return ExecutionResult.FAILED
         with _heartbeat(session_factory, run_id, owner, lease_s):
-            _run_stages(session_factory, run_id, owner, attempt, stages)
+            if not _run_stages(session_factory, run_id, owner, attempt, stages):
+                return ExecutionResult.STOPPED
             with transaction(session_factory) as session:
                 _finish(session, run_id, owner, RunStatus.COMPLETED, {})
     except LeaseLostError:
@@ -217,7 +241,8 @@ def _run_stages(
     owner: str,
     attempt: int,
     stages: Sequence[Stage],
-) -> None:
+) -> bool:
+    """Run the unfinished stages; return ``False`` if one of them stopped the run."""
     with transaction(session_factory) as session:
         _fence(session, run_id, owner)
         session.execute(
@@ -248,9 +273,13 @@ def _run_stages(
             row.error_type = None
 
         error_type: str | None = None
+        stop: StopRunError | None = None
         summary: dict[str, Any] = {}
         try:
             summary = stage.execute(run_id)
+        except StopRunError as exc:
+            stop = exc
+            summary = {"stopped": exc.reason}
         except (Exception, Interrupt) as exc:  # Interrupt: Dramatiq's time limit
             error_type = type(exc).__name__
 
@@ -264,6 +293,10 @@ def _run_stages(
             row = _move_stage(session, run_id, stage.name, StageStatus.SUCCEEDED)
             row.finished_at = func.now()
             row.summary = summary
+            if stop is not None:
+                _finish(session, run_id, owner, stop.status, {"reason": stop.reason})
+                return False
+    return True
 
 
 def _move_stage(session: Session, run_id: int, name: str, target: StageStatus) -> ReviewStage:
@@ -300,7 +333,11 @@ def _record_stage_failure(
 def _finish(
     session: Session, run_id: int, owner: str, target: RunStatus, details: dict[str, Any]
 ) -> None:
-    """End the run and audit it, in the caller's transaction."""
+    """End the run and audit it, in the caller's transaction.
+
+    Only a completed run has published its result; any other ending leaves a check
+    to close.
+    """
     check_run_transition(RunStatus.RUNNING, target)
     completed = target is RunStatus.COMPLETED
     _fence(
@@ -316,12 +353,14 @@ def _finish(
         lease_owner=None,
         lease_expires_at=None,
     )
+    if not completed:
+        request_check_close(session, run_id)
     record_audit(
         session,
         action=f"review_run_{target.value}",
         resource_type="review_run",
         resource_id=run_id,
-        outcome="success" if completed else "failure",
+        outcome="failure" if target is RunStatus.FAILED else "success",
         github_installation_id=installation_id_of(session, run_id),
         details=details,
     )

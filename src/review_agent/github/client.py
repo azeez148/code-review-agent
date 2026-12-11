@@ -3,14 +3,15 @@
 Responsibility:
     Make authenticated HTTP calls to GitHub as the App (JWT) or as an installation
     (installation token), with explicit timeouts, the pinned API version, rate-limit
-    observation, and errors that never contain credentials.
+    observation, bounded retries, and errors that never contain credentials.
 
 Owns:
-    Base URL, headers, timeouts, pagination, response parsing, ``GitHubApiError``.
+    Base URL, headers, timeouts, pagination, response parsing, ``GitHubApiError``, and
+    which failed calls are safe to repeat.
 
 Does not own:
-    Credential creation and caching (``github.auth``), or retries and backoff, which
-    arrive with the job queue in Phase 3.
+    Credential creation and caching (``github.auth``), long waits (a call gives up after
+    30 seconds of waiting and the job queue takes over), or deciding what to publish.
 
 Boundaries:
     The only module that sends HTTP requests to GitHub (ADR-0001). Tokens travel only
@@ -18,11 +19,12 @@ Boundaries:
     (``log.py``) because it would print request URLs.
 """
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import asdict, dataclass
 from datetime import datetime
+from time import sleep as real_sleep
 from types import TracebackType
-from typing import Any, Final, Self
+from typing import Any, Final, Literal, Self
 
 import httpx
 from pydantic import BaseModel, ConfigDict, SecretStr
@@ -46,6 +48,25 @@ DEFAULT_TIMEOUT: Final = httpx.Timeout(10.0, connect=5.0)
 PER_PAGE: Final = 100
 MAX_PAGES: Final = 50  # safety stop for pagination loops
 RATE_LIMIT_WARNING_FRACTION: Final = 0.1
+
+MAX_ATTEMPTS: Final = 3
+BACKOFF_S: Final = 1.0  # doubles after each attempt
+# Total sleep allowed in one call. Longer waits belong to the queue, not a busy worker.
+MAX_WAIT_S: Final = 30.0
+# GitHub asks for at least a minute when a rate limit answer does not say how long.
+UNSPECIFIED_RATE_LIMIT_WAIT_S: Final = 60.0
+
+_TRANSIENT_STATUSES: Final = frozenset({500, 502, 503, 504})
+_TRANSIENT_ERRORS: Final = (
+    httpx.TimeoutException,
+    httpx.NetworkError,
+    httpx.RemoteProtocolError,
+)
+# The request never left this process, so repeating it cannot duplicate anything.
+_NEVER_SENT_ERRORS: Final = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+# Only what we may publish today. There is deliberately no "success" (D23).
+CheckConclusion = Literal["neutral", "cancelled"]
 
 _log = get_logger(__name__)
 
@@ -94,6 +115,52 @@ class _RepositoriesPage(_Response):
     repositories: list[_RepositoryItem]
 
 
+class _CheckRunApp(_Response):
+    id: int
+    client_id: str | None = None
+
+
+class _CheckRunItem(_Response):
+    id: int
+    external_id: str | None = None
+    app: _CheckRunApp | None = None
+
+
+class _CheckRunsPage(_Response):
+    check_runs: list[_CheckRunItem]
+
+
+class _CreatedCheckRun(_Response):
+    id: int
+
+
+class _PullRequestHead(_Response):
+    sha: str
+
+
+class _PullRequestItem(_Response):
+    state: str
+    updated_at: datetime
+    head: _PullRequestHead
+
+
+@dataclass(frozen=True, slots=True)
+class CheckOutput:
+    """The text GitHub shows on a check; ``summary`` is Markdown, 65,535 characters at most."""
+
+    title: str
+    summary: str
+
+
+@dataclass(frozen=True, slots=True)
+class PullRequestState:
+    """A pull request as GitHub sees it right now, not as our database remembers it."""
+
+    head_sha: str
+    is_open: bool
+    updated_at: datetime
+
+
 @dataclass(frozen=True, slots=True)
 class InstallationSummary:
     """One installation of the App, as GitHub reports it."""
@@ -102,6 +169,22 @@ class InstallationSummary:
     account_login: str
     account_type: str
     suspended: bool
+
+
+def _is_rate_limited(response: httpx.Response) -> bool:
+    """Tell a rate limit from a real "forbidden"; GitHub uses 403 for both."""
+    if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+        return True
+    return response.status_code == httpx.codes.FORBIDDEN and (
+        "retry-after" in response.headers or response.headers.get("x-ratelimit-remaining") == "0"
+    )
+
+
+def _may_have_been_processed(exc: GitHubApiError | httpx.TransportError) -> bool:
+    """Whether GitHub might have acted on a request that failed for us."""
+    if isinstance(exc, GitHubApiError):
+        return exc.status_code >= httpx.codes.INTERNAL_SERVER_ERROR
+    return not isinstance(exc, _NEVER_SENT_ERRORS)
 
 
 class GitHubAppClient:
@@ -117,11 +200,13 @@ class GitHubAppClient:
         private_key_pem: SecretStr,
         http: httpx.Client | None = None,
         clock: Clock = utc_now,
+        sleep: Callable[[float], None] = real_sleep,
     ) -> None:
-        """Create a client; ``http`` and ``clock`` are injectable for tests."""
+        """Create a client; ``http``, ``clock`` and ``sleep`` are injectable for tests."""
         self._issuer = issuer
         self._private_key_pem = private_key_pem
         self._clock = clock
+        self._sleep = sleep
         self._http = http or httpx.Client(base_url=API_BASE_URL, timeout=DEFAULT_TIMEOUT)
         self._tokens = InstallationTokenCache(self._create_installation_token, clock)
 
@@ -186,33 +271,103 @@ class GitHubAppClient:
         url: str,
         auth: dict[str, str],
         params: dict[str, Any] | None = None,
+        *,
+        json: dict[str, Any] | None = None,
+        idempotent: bool = True,
     ) -> httpx.Response:
+        """Send one call, repeating it only when that is useful and safe.
+
+        ``idempotent=False`` marks calls that would create a second object if repeated.
+        Those are repeated only when GitHub certainly did not act on the first one: it
+        was never sent, or it was rejected by a rate limit.
+
+        Raises:
+            GitHubApiError: any answer outside 2xx that was not retried away. Redirects
+                count: GitHub sends one for a renamed repository.
+            httpx.TransportError: no answer, after the allowed attempts.
+        """
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": API_VERSION,
             "User-Agent": USER_AGENT,
             **auth,
         }
-        response = self._http.request(method, url, headers=headers, params=params)
-        path = response.request.url.path
-        self._observe_rate_limit(response, path)
-        if response.is_error:
-            raise GitHubApiError(
-                response.status_code, method, path, response.headers.get("x-github-request-id")
+        path = httpx.URL(url).path
+        waited = 0.0
+        attempt = 1
+        while True:
+            backoff = BACKOFF_S * 2 ** (attempt - 1)
+            try:
+                response = self._http.request(
+                    method, url, headers=headers, params=params, json=json
+                )
+            except _TRANSIENT_ERRORS as exc:
+                may_retry = idempotent or isinstance(exc, _NEVER_SENT_ERRORS)
+                if not may_retry or attempt == MAX_ATTEMPTS or waited + backoff > MAX_WAIT_S:
+                    raise
+                delay, reason = backoff, type(exc).__name__
+            else:
+                self._observe_rate_limit(response, path)
+                if response.is_success:
+                    return response
+                rate_limited = _is_rate_limited(response)
+                may_retry = rate_limited or (
+                    idempotent and response.status_code in _TRANSIENT_STATUSES
+                )
+                delay = max(backoff, self._requested_wait(response, rate_limited=rate_limited))
+                if not may_retry or attempt == MAX_ATTEMPTS or waited + delay > MAX_WAIT_S:
+                    # Callers record only the error's type, so keep the facts here.
+                    _log.warning(
+                        "github_request_failed",
+                        method=method,
+                        path=path,
+                        status=response.status_code,
+                        github_request_id=response.headers.get("x-github-request-id"),
+                    )
+                    raise GitHubApiError(
+                        response.status_code,
+                        method,
+                        path,
+                        response.headers.get("x-github-request-id"),
+                    )
+                reason = str(response.status_code)
+            _log.warning(
+                "github_request_retried",
+                method=method,
+                path=path,
+                attempt=attempt,
+                delay_s=delay,
+                reason=reason,
             )
-        return response
+            self._sleep(delay)
+            waited += delay
+            attempt += 1
 
-    def _paginate(self, url: str, auth: dict[str, str]) -> Iterator[httpx.Response]:
+    def _requested_wait(self, response: httpx.Response, *, rate_limited: bool) -> float:
+        """Seconds GitHub asked us to wait; 0 when it did not ask."""
+        retry_after = response.headers.get("retry-after", "")
+        if retry_after.isdigit():
+            return float(retry_after)
+        if not rate_limited:
+            return 0.0
+        reset = response.headers.get("x-ratelimit-reset", "")
+        if response.headers.get("x-ratelimit-remaining") == "0" and reset.isdigit():
+            return max(0.0, int(reset) - self._clock().timestamp())
+        return UNSPECIFIED_RATE_LIMIT_WAIT_S
+
+    def _paginate(
+        self, url: str, auth: dict[str, str], params: dict[str, Any] | None = None
+    ) -> Iterator[httpx.Response]:
         """Yield each page, following GitHub's ``Link: rel="next"`` header."""
         next_url: str | None = url
-        params: dict[str, Any] | None = {"per_page": PER_PAGE}
+        query: dict[str, Any] | None = {"per_page": PER_PAGE, **(params or {})}
         for _ in range(MAX_PAGES):
             if next_url is None:
                 return
-            response = self._request("GET", next_url, auth, params)
+            response = self._request("GET", next_url, auth, query)
             yield response
             next_url = response.links.get("next", {}).get("url")
-            params = None  # the next URL already carries its query string
+            query = None  # the next URL already carries its query string
         _log.warning("github_pagination_stopped", url_path=httpx.URL(url).path, pages=MAX_PAGES)
 
     @staticmethod
@@ -256,3 +411,118 @@ class GitHubAppClient:
             parsed = _RepositoriesPage.model_validate(page.json())
             names.extend(repo.full_name for repo in parsed.repositories)
         return names
+
+    def get_pull_request_state(
+        self, installation_id: int, repository: str, number: int
+    ) -> PullRequestState:
+        """Read a PR's current head commit, whether it is open, and when it last changed."""
+        response = self._request(
+            "GET", f"/repos/{repository}/pulls/{number}", self._installation_auth(installation_id)
+        )
+        parsed = _PullRequestItem.model_validate(response.json())
+        return PullRequestState(
+            head_sha=parsed.head.sha,
+            is_open=parsed.state == "open",
+            updated_at=parsed.updated_at,
+        )
+
+    def ensure_check_run(
+        self,
+        installation_id: int,
+        repository: str,
+        *,
+        name: str,
+        head_sha: str,
+        external_id: str,
+        output: CheckOutput,
+    ) -> int:
+        """Return the ID of our check with this ``external_id``, creating it if absent.
+
+        A new check starts "in progress"; an existing one is returned unchanged. When a
+        create fails without a clear answer, GitHub may still have made the check, so we
+        look once more but never create again here. The caller's next attempt looks first.
+
+        Not safe for two concurrent callers with the same ``external_id``: the run lease
+        guarantees there is only one.
+        """
+        existing = self.find_check_run(
+            installation_id, repository, name=name, head_sha=head_sha, external_id=external_id
+        )
+        if existing is not None:
+            return existing
+        try:
+            response = self._request(
+                "POST",
+                f"/repos/{repository}/check-runs",
+                self._installation_auth(installation_id),
+                json={
+                    "name": name,
+                    "head_sha": head_sha,
+                    "external_id": external_id,
+                    "status": "in_progress",
+                    "output": asdict(output),
+                },
+                idempotent=False,
+            )
+        except (GitHubApiError, httpx.TransportError) as exc:
+            if not _may_have_been_processed(exc):
+                raise
+            try:
+                created = self.find_check_run(
+                    installation_id,
+                    repository,
+                    name=name,
+                    head_sha=head_sha,
+                    external_id=external_id,
+                )
+            except (GitHubApiError, httpx.TransportError):
+                created = None  # the original failure is the one worth reporting
+            if created is None:
+                raise
+            return created
+        return _CreatedCheckRun.model_validate(response.json()).id
+
+    def complete_check_run(
+        self,
+        installation_id: int,
+        repository: str,
+        check_run_id: int,
+        *,
+        conclusion: CheckConclusion,
+        output: CheckOutput,
+    ) -> None:
+        """Finish a check with a result; repeating the call leaves the same state."""
+        self._request(
+            "PATCH",
+            f"/repos/{repository}/check-runs/{check_run_id}",
+            self._installation_auth(installation_id),
+            json={"status": "completed", "conclusion": conclusion, "output": asdict(output)},
+        )
+
+    def find_check_run(
+        self, installation_id: int, repository: str, *, name: str, head_sha: str, external_id: str
+    ) -> int | None:
+        """Return the ID of our check with this ``external_id``, or ``None``."""
+        pages = self._paginate(
+            f"/repos/{repository}/commits/{head_sha}/check-runs",
+            self._installation_auth(installation_id),
+            # "all": the default shows only the latest check per name, hiding older runs.
+            {"check_name": name, "filter": "all"},
+        )
+        for page in pages:
+            for item in _CheckRunsPage.model_validate(page.json()).check_runs:
+                if item.external_id == external_id and self._is_our_app(item.app):
+                    return item.id
+        return None
+
+    def _is_our_app(self, app: _CheckRunApp | None) -> bool:
+        """Compare with our issuer, which is either the App ID or the client ID.
+
+        ``client_id`` is optional in GitHub's schema. If it is missing we trust the
+        ``external_id`` match: rejecting it would create a duplicate check every time.
+        """
+        if app is None:
+            return False
+        if self._issuer.isdigit():
+            return str(app.id) == self._issuer
+        return app.client_id is None or app.client_id == self._issuer

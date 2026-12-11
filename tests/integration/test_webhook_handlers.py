@@ -7,12 +7,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from review_agent.db.engine import create_session_factory, transaction
 from review_agent.github.models import Installation, PullRequest, Repository
 from review_agent.main import create_app
+from review_agent.runs.models import OutboxMessage, ReviewRun
 from review_agent.webhooks.handlers import ProcessingResult, process_delivery
 from review_agent.webhooks.intake import Delivery, record_delivery
 from review_agent.webhooks.models import WebhookDelivery
@@ -38,12 +39,15 @@ def factory(migrated_engine: Engine) -> sessionmaker[Session]:
 
 
 def deliver(
-    factory: sessionmaker[Session], event: str, payload: dict[str, Any]
+    factory: sessionmaker[Session],
+    event: str,
+    payload: dict[str, Any],
+    allowed: tuple[str, ...] = (),
 ) -> ProcessingResult:
     """Record then process a delivery, as the endpoint does."""
     delivery = Delivery(delivery_id=f"d-{next(_delivery_ids)}", event=event, payload=payload)
     record_delivery(factory, delivery, bot_login=TEST_BOT_LOGIN)
-    return process_delivery(factory, delivery)
+    return process_delivery(factory, delivery, review_repositories=allowed)
 
 
 def one(factory: sessionmaker[Session], model: type[Any]) -> Any:
@@ -262,6 +266,47 @@ def test_invalid_payload_fails_without_partial_writes_or_logged_content(
     assert "PAYLOAD-CONTENT-MARKER" not in output  # ...but never what it contained
 
 
+# --- losing access -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("started", [True, False])
+@pytest.mark.parametrize(
+    ("event", "payload"),
+    [
+        ("installation", installation_event("deleted")),
+        ("installation", installation_event("suspend", suspended_at="2026-12-03T09:00:00Z")),
+        ("installation_repositories", installation_repositories_event(removed=[BASE_REPO])),
+    ],
+    ids=["uninstalled", "suspended", "repository-removed"],
+)
+def test_losing_access_cancels_active_runs(
+    factory: sessionmaker[Session], event: str, payload: dict[str, Any], started: bool
+) -> None:
+    deliver(factory, "installation", installation_event())
+    deliver(factory, "pull_request", pull_request_event(), allowed=("acme/widgets",))
+    if started:
+        with transaction(factory) as session:
+            run = session.scalars(select(ReviewRun)).one()
+            run.status, run.started_at = "running", func.now()
+
+    deliver(factory, event, payload)
+
+    assert one(factory, ReviewRun).status == "cancelled"
+    topics = [row.topic for row in all_rows(factory, OutboxMessage)]
+    assert topics == (["review_run", "close_check"] if started else ["review_run"])
+
+
+def test_removing_another_repository_keeps_the_run(factory: sessionmaker[Session]) -> None:
+    deliver(factory, "installation", installation_event())
+    deliver(factory, "pull_request", pull_request_event(), allowed=("acme/widgets",))
+
+    deliver(
+        factory, "installation_repositories", installation_repositories_event(removed=[FORK_REPO])
+    )
+
+    assert one(factory, ReviewRun).status == "queued"
+
+
 # --- end to end through HTTP --------------------------------------------------
 
 
@@ -296,3 +341,17 @@ def test_end_to_end_installation_then_pr_through_the_endpoint(
     assert one(factory, PullRequest).number == 7
     statuses = {row.delivery_id: row.status for row in all_rows(factory, WebhookDelivery)}
     assert statuses == {"e2e-1": "processed", "e2e-2": "processed"}
+
+
+def test_endpoint_applies_the_allowlist_from_settings(
+    migrated_engine: Engine,
+    factory: sessionmaker[Session],
+    postgres_url: str,
+    github_settings: GitHubSettingsFactory,
+) -> None:
+    settings = github_settings(postgres_url, review_repositories="Acme/Widgets")
+    with TestClient(create_app(settings)) as client:
+        post(client, "installation", installation_event(), "allow-1")
+        post(client, "pull_request", pull_request_event(), "allow-2")
+
+    assert one(factory, ReviewRun).status == "queued"

@@ -10,6 +10,7 @@ _ENV_VARS = (
     "LOG_LEVEL",
     "LOG_FORMAT",
     "DATABASE_URL",
+    "REVIEW_REPOSITORIES",
     "GITHUB_APP_ID",
     "GITHUB_APP_SLUG",
     "GITHUB_WEBHOOK_SECRET",
@@ -100,3 +101,21 @@ def test_settings_are_immutable() -> None:
 
     with pytest.raises(ValidationError):
         settings.log_level = "DEBUG"  # type: ignore[misc]
+
+
+def test_no_repository_is_reviewed_by_default() -> None:
+    assert make_settings().review_repositories == frozenset()
+
+
+def test_repository_allowlist_is_read_as_a_comma_separated_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("REVIEW_REPOSITORIES", " Acme/Widgets, acme/api.v2 ,")
+
+    assert make_settings().review_repositories == {"acme/widgets", "acme/api.v2"}
+
+
+@pytest.mark.parametrize("value", ["widgets", "acme/*", "https://github.com/acme/widgets"])
+def test_malformed_repository_names_are_rejected(value: str) -> None:
+    with pytest.raises(ValidationError, match="comma-separated list of owner/name"):
+        make_settings(review_repositories=value)

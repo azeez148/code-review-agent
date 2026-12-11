@@ -19,11 +19,13 @@ from typing import Any, Final
 import dramatiq
 from dramatiq.brokers.rabbitmq import RabbitmqBroker
 
-from review_agent.runs.service import REVIEW_RUN_TOPIC
+from review_agent.runs.service import CLOSE_CHECK_TOPIC, REVIEW_RUN_TOPIC
 from review_agent.settings import Settings
 
 REVIEW_QUEUE: Final = "reviews"
 EXECUTE_RUN_ACTOR: Final = "execute_review_run"
+CLOSE_CHECK_ACTOR: Final = "close_check"
+_ACTORS: Final = {REVIEW_RUN_TOPIC: EXECUTE_RUN_ACTOR, CLOSE_CHECK_TOPIC: CLOSE_CHECK_ACTOR}
 
 # The relay holds a row lock while publishing, so an unreachable or paused broker must
 # fail in seconds. "Blocked" is RabbitMQ pausing publishers when low on memory or disk.
@@ -72,11 +74,11 @@ def create_broker(
 
 def to_message(topic: str, payload: dict[str, Any]) -> dramatiq.Message[Any]:
     """Translate an outbox row into the Dramatiq message its worker expects."""
-    if topic != REVIEW_RUN_TOPIC:
+    if topic not in _ACTORS:
         raise UnknownTopicError(topic)
     return dramatiq.Message(
         queue_name=REVIEW_QUEUE,
-        actor_name=EXECUTE_RUN_ACTOR,
+        actor_name=_ACTORS[topic],
         args=(payload["run_id"],),
         kwargs={},
         options={},

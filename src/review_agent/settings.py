@@ -19,16 +19,17 @@ Boundaries:
     them testable and keeps hosting details out of business logic (ADR-0020).
 """
 
+import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -37,6 +38,7 @@ _PLAIN_PREFIXES = ("postgres://", "postgresql://")
 
 MIN_WEBHOOK_SECRET_LENGTH = 32
 MIN_RSA_KEY_BITS = 2048
+_REPOSITORY_NAME = re.compile(r"[a-z0-9-]+/[a-z0-9._-]+")
 
 
 def _check_rsa_private_key(pem: str) -> None:
@@ -102,6 +104,10 @@ class Settings(BaseSettings):
         description="PostgreSQL connection URL. Normalised to the psycopg driver form.",
     )
 
+    # Deny by default: only these repositories ("owner/name", comma-separated) are
+    # reviewed, whatever the App is installed on. Stored in lower case.
+    review_repositories: Annotated[frozenset[str], NoDecode] = frozenset()
+
     # Needed by the relay and worker only: the API writes to the outbox, so a broker
     # outage cannot stop it accepting webhooks (ADR-0005).
     rabbitmq_url: SecretStr | None = None
@@ -159,6 +165,18 @@ class Settings(BaseSettings):
             "postgresql:// or postgresql+psycopg://"
         )
         raise ValueError(msg)
+
+    @field_validator("review_repositories", mode="before")
+    @classmethod
+    def _split_repositories(cls, value: object) -> object:
+        """Parse the comma-separated list; a malformed name stops startup."""
+        if not isinstance(value, str):
+            return value
+        names = frozenset(name.strip().lower() for name in value.split(",") if name.strip())
+        if not all(_REPOSITORY_NAME.fullmatch(name) for name in names):
+            msg = "REVIEW_REPOSITORIES must be a comma-separated list of owner/name"
+            raise ValueError(msg)
+        return names
 
     @field_validator("rabbitmq_url", mode="after")
     @classmethod

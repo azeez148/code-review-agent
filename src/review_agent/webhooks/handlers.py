@@ -20,7 +20,7 @@ Boundaries:
     snapshot each event carries rather than interpreting individual actions.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Final
 
@@ -35,7 +35,7 @@ from review_agent.github.payloads import (
     PullRequestEvent,
 )
 from review_agent.log import get_logger
-from review_agent.runs.service import sync_runs
+from review_agent.runs.service import cancel_inaccessible_runs, sync_runs
 from review_agent.webhooks.intake import Delivery, set_delivery_status
 
 _log = get_logger(__name__)
@@ -57,30 +57,40 @@ class ProcessingResult:
     error_type: str | None = None
 
 
-Handler = Callable[[Session, Delivery], str]
+# Arguments: session, delivery, and the allowlist of repositories to review.
+Handler = Callable[[Session, Delivery, Collection[str]], str]
 
 
-def handle_installation(session: Session, delivery: Delivery) -> str:
-    """Mirror an installation and its listed repositories; soft-delete on ``deleted``."""
+def handle_installation(session: Session, delivery: Delivery, _allowed: Collection[str]) -> str:
+    """Mirror an installation and its listed repositories; soft-delete on ``deleted``.
+
+    Uninstalling or suspending the App cancels its active runs.
+    """
     event = InstallationEvent.model_validate(delivery.payload)
     installation_id = store.upsert_installation(session, event.installation)
     if event.action == "deleted":
         store.mark_installation_deleted(session, event.installation.id)
     elif event.repositories:
         store.upsert_repositories(session, installation_id, event.repositories)
+    cancel_inaccessible_runs(session, event.installation.id, delivery_id=delivery.delivery_id)
     return PROCESSED
 
 
-def handle_installation_repositories(session: Session, delivery: Delivery) -> str:
-    """Add repositories the App gained and soft-delete those it lost."""
+def handle_installation_repositories(
+    session: Session, delivery: Delivery, _allowed: Collection[str]
+) -> str:
+    """Add repositories the App gained; soft-delete those it lost and cancel their runs."""
     event = InstallationRepositoriesEvent.model_validate(delivery.payload)
     installation_id = store.upsert_installation(session, event.installation)
     store.upsert_repositories(session, installation_id, event.repositories_added)
     store.mark_repositories_removed(session, (repo.id for repo in event.repositories_removed))
+    cancel_inaccessible_runs(session, event.installation.id, delivery_id=delivery.delivery_id)
     return PROCESSED
 
 
-def handle_pull_request(session: Session, delivery: Delivery) -> str:
+def handle_pull_request(
+    session: Session, delivery: Delivery, review_repositories: Collection[str]
+) -> str:
     """Apply the PR snapshot unless a newer one is stored, then bring its runs in line.
 
     The payload names the installation by ID only, so an installation we have never
@@ -110,6 +120,7 @@ def handle_pull_request(session: Session, delivery: Delivery) -> str:
         session,
         pr_id,
         github_installation_id=event.installation.id,
+        review_repositories=review_repositories,
         delivery_id=delivery.delivery_id,
     )
     return PROCESSED
@@ -131,7 +142,10 @@ def _classify(exc: Exception) -> str:
 
 
 def process_delivery(
-    session_factory: sessionmaker[Session], delivery: Delivery
+    session_factory: sessionmaker[Session],
+    delivery: Delivery,
+    *,
+    review_repositories: Collection[str],
 ) -> ProcessingResult:
     """Run the delivery's handler and record its result; never raises for handler errors.
 
@@ -145,7 +159,7 @@ def process_delivery(
 
     try:
         with transaction(session_factory) as session:
-            status = handler(session, delivery)
+            status = handler(session, delivery, review_repositories)
             set_delivery_status(session, delivery.delivery_id, status)
     except Exception as exc:  # deliberately broad: every failure must be recorded, not lost
         error_type = _classify(exc)
