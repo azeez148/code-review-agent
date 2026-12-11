@@ -1,8 +1,8 @@
-"""Unit tests for the webhook endpoint's rejections, which must happen before any DB access.
+"""Unit tests for the webhook endpoint's rejections, and its answer without a database.
 
-The app here points at an unreachable database (127.0.0.1:1). Every case in this file
-is expected to be rejected before storage, so any accidental database access would
-show up as a 500 instead of the asserted status.
+The app here points at an unreachable database (127.0.0.1:1). Rejections must
+happen before storage, so any accidental database access would show up as a 503
+instead of the asserted status.
 """
 
 import json
@@ -10,9 +10,11 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from review_agent.main import create_app
 from review_agent.settings import Environment, LogFormat, Settings
+from review_agent.webhooks.intake import IntakeOutcome
 from review_agent.webhooks.router import MAX_BODY_BYTES
 from review_agent.webhooks.signature import compute_signature
 from tests.conftest import TEST_WEBHOOK_SECRET, GitHubSettingsFactory
@@ -138,3 +140,46 @@ def test_rejections_never_log_the_payload(
     client.post(URL, content=body, headers=headers(body, **{"X-GitHub-Event": "BAD"}))
 
     assert secret_marker not in capsys.readouterr().out
+
+
+# --- database unavailable -----------------------------------------------------
+
+
+def test_an_unreachable_database_returns_503_with_one_short_log_line(
+    client: TestClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    response = client.post(URL, content=BODY, headers=headers(BODY))
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+    output = capsys.readouterr().out
+    (line,) = [json.loads(x) for x in output.splitlines() if "webhook_" in x]
+    assert (line["reason"], line["error_type"]) == ("database_unavailable", "OperationalError")
+    assert "Traceback" not in output
+    assert "127.0.0.1:1" not in output
+
+
+def test_a_database_lost_during_processing_returns_503(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise OperationalError("SELECT 1", {}, Exception("gone"))
+
+    monkeypatch.setattr(
+        "review_agent.webhooks.router.record_delivery", lambda *_a, **_k: IntakeOutcome.ACCEPTED
+    )
+    monkeypatch.setattr("review_agent.webhooks.router.process_delivery", fail)
+
+    assert client.post(URL, content=BODY, headers=headers(BODY)).status_code == 503
+
+
+def test_a_bug_is_not_disguised_as_an_outage(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def bug(*_args: object, **_kwargs: object) -> None:
+        raise ProgrammingError("SELECT oops", {}, Exception("no such column"))
+
+    monkeypatch.setattr("review_agent.webhooks.router.record_delivery", bug)
+
+    with pytest.raises(ProgrammingError):  # TestClient re-raises what becomes a 500
+        client.post(URL, content=BODY, headers=headers(BODY))

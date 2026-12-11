@@ -1,0 +1,11 @@
+# Demo only: makes each run take about 45 seconds, so you can push to or close the pull
+# request while it runs. Use together with compose.github.yaml; see
+# docs/runbooks/check-run-demo.md.
+
+services:
+  worker:
+    command: ["dramatiq", "slow_worker:setup_worker", "--processes", "1", "--threads", "2", "--skip-logging"]
+    environment:
+      PYTHONPATH: /demo
+    volumes:
+      - ./tests/demo:/demo:ro

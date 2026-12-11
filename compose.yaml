@@ -100,15 +100,16 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Executes review runs. Prefetch 1: a message waiting behind a long run would
-  # otherwise count towards RabbitMQ's acknowledgement timeout.
+  # Executes review runs. Prefetch covers the whole process, so it must equal --threads:
+  # lower leaves threads idle; higher makes messages wait behind a long run, which counts
+  # towards RabbitMQ's acknowledgement timeout.
   worker:
     <<: *app
     command: ["dramatiq", "review_agent.runs.worker:setup_worker", "--processes", "1", "--threads", "2", "--skip-logging"]
     environment:
       <<: *app-env
       RABBITMQ_URL: amqp://review_agent:review_agent@rabbitmq:5672/%2F
-      dramatiq_queue_prefetch: "1"
+      dramatiq_queue_prefetch: "2"
     restart: unless-stopped
     depends_on:
       migrate:

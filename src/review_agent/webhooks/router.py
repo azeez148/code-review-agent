@@ -25,13 +25,20 @@ from typing import Final
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from review_agent.dependencies import SessionFactoryDep, SettingsDep
 from review_agent.log import get_logger
+from review_agent.settings import Settings
 from review_agent.webhooks.handlers import process_delivery
 from review_agent.webhooks.intake import Delivery, IntakeOutcome, ignore_reason, record_delivery
 from review_agent.webhooks.signature import SIGNATURE_HEADER, is_valid_signature
+
+# Unreachable, restarting or overloaded. Other database errors are bugs: they stay a 500.
+_DATABASE_UNAVAILABLE: Final = (OperationalError, InterfaceError, PoolTimeoutError)
 
 # GitHub caps payloads at 25 MB; real ones for our events are far smaller. The body is
 # read before it can be authenticated, so this cap bounds what a stranger can make us hold.
@@ -79,7 +86,7 @@ def _response(status_code: int, outcome: str) -> JSONResponse:
 async def receive_github_webhook(
     request: Request, settings: SettingsDep, session_factory: SessionFactoryDep
 ) -> JSONResponse:
-    """Authenticate, deduplicate and record one GitHub delivery."""
+    """Authenticate, deduplicate, record and process one GitHub delivery."""
     secret = settings.github_webhook_secret
     if secret is None:
         # Never accept unverifiable deliveries; this is a deployment problem, not GitHub's.
@@ -113,6 +120,22 @@ async def receive_github_webhook(
         return _response(status.HTTP_400_BAD_REQUEST, "invalid_json")
 
     delivery = Delivery(delivery_id=delivery_id, event=event, payload=payload)
+    try:
+        return await _record_and_process(delivery, settings, session_factory)
+    except _DATABASE_UNAVAILABLE as exc:
+        # The type only: driver messages name hosts, and a traceback would add nothing.
+        _log.error(
+            "webhook_rejected",
+            reason="database_unavailable",
+            error_type=type(exc).__name__,
+            delivery_id=delivery_id,
+        )
+        return _response(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+
+
+async def _record_and_process(
+    delivery: Delivery, settings: Settings, session_factory: sessionmaker[Session]
+) -> JSONResponse:
     outcome = await run_in_threadpool(
         record_delivery, session_factory, delivery, bot_login=settings.github_bot_login
     )
@@ -120,8 +143,8 @@ async def receive_github_webhook(
     # message), so that keyword would raise TypeError at runtime. mypy caught it.
     _log.info(
         "webhook_recorded",
-        delivery_id=delivery_id,
-        github_event=event,
+        delivery_id=delivery.delivery_id,
+        github_event=delivery.event,
         action=delivery.action,
         outcome=outcome.value,
         ignore_reason=ignore_reason(delivery, settings.github_bot_login),
@@ -141,8 +164,8 @@ async def receive_github_webhook(
         )
         _log.info(
             "webhook_processed",
-            delivery_id=delivery_id,
-            github_event=event,
+            delivery_id=delivery.delivery_id,
+            github_event=delivery.event,
             status=result.status,
             error_type=result.error_type,
         )
