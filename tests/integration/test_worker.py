@@ -8,13 +8,12 @@ from typing import Any
 
 import dramatiq
 import pytest
-from sqlalchemy import Engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.rabbitmq import RabbitMqContainer
 
 from review_agent.audit.models import AuditEvent
-from review_agent.db.engine import create_session_factory, transaction
-from review_agent.github.models import Installation, PullRequest, Repository
+from review_agent.db.engine import transaction
 from review_agent.runs.broker import (
     REVIEW_QUEUE,
     QuorumRabbitmqBroker,
@@ -32,51 +31,13 @@ from review_agent.runs.pipeline import (
     execute_run,
 )
 from review_agent.runs.relay import relay_one
-from review_agent.runs.service import sync_runs
-from review_agent.runs.worker import TIME_LIMIT_MS, declare_actor
+from review_agent.runs.service import request_check_close
+from review_agent.runs.worker import TIME_LIMIT_MS, declare_actor, declare_close_actor
 from review_agent.settings import Settings
 
 pytestmark = pytest.mark.integration
 
 PAST = datetime(2020, 1, 1, tzinfo=UTC)
-
-
-@pytest.fixture
-def factory(migrated_engine: Engine) -> sessionmaker[Session]:
-    return create_session_factory(migrated_engine)
-
-
-@pytest.fixture
-def run_id(factory: sessionmaker[Session]) -> int:
-    """A queued run with its outbox message, created the way production does."""
-    installation = Installation(
-        github_installation_id=77, github_account_id=2, account_login="a", account_type="User"
-    )
-    repository = Repository(
-        installation=installation, github_repo_id=3, full_name="a/w", is_private=True
-    )
-    pr = PullRequest(
-        repository=repository,
-        number=1,
-        github_pr_id=4,
-        author_login="octocat",
-        author_type="User",
-        state="open",
-        is_draft=False,
-        is_fork=False,
-        merged=False,
-        base_ref="main",
-        base_sha="a" * 40,
-        head_ref="f",
-        head_sha="b" * 40,
-        github_updated_at=datetime.now(UTC),
-    )
-    with transaction(factory) as session:
-        session.add(pr)
-        session.flush()
-        run = sync_runs(session, pr.id, github_installation_id=77)
-        assert run is not None
-        return run.id
 
 
 def get_run(factory: sessionmaker[Session]) -> ReviewRun:
@@ -218,6 +179,9 @@ def test_the_last_failed_attempt_fails_the_run(factory: sessionmaker[Session], r
             execute_run(factory, run_id, "w", stages=Steps(fail).stages)
 
     assert get_run(factory).status == "failed"
+    with transaction(factory) as session:
+        topics = session.scalars(select(OutboxMessage.topic).order_by(OutboxMessage.id)).all()
+    assert topics == ["review_run", "close_check"]
     event = last_audit(factory)
     assert (event.action, event.outcome) == ("review_run_failed", "failure")
     assert event.details == {"reason": "stage_failed", "stage": "b", "error_type": "ValueError"}
@@ -313,6 +277,36 @@ def test_exhausted_retries_reach_the_dead_letter_queue_without_the_error_text(
     assert json.loads(body)["options"]["retries"] == MAX_ATTEMPTS - 1
     assert b"StageFailedError" in body
     assert b"SECRET CODE" not in body
+
+
+def test_check_close_requests_are_retried_through_rabbitmq(
+    factory: sessionmaker[Session],
+    broker: QuorumRabbitmqBroker,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls: list[int] = []
+
+    def close(run_id: int) -> bool:
+        calls.append(run_id)
+        if len(calls) == 1:
+            fail()
+        return True
+
+    declare_close_actor(broker, close, min_backoff_ms=50)
+    with transaction(factory) as session:
+        request_check_close(session, 42)
+    worker = dramatiq.Worker(broker, worker_threads=1, worker_timeout=100)
+    worker.start()
+    try:
+        relay(factory, broker)
+        deadline = time.monotonic() + 30
+        while len(calls) < 2 and time.monotonic() < deadline:
+            time.sleep(0.1)
+    finally:
+        worker.stop()
+
+    assert calls == [42, 42]
+    assert "SECRET CODE" not in capsys.readouterr().out
 
 
 def test_job_time_limit_fits_inside_rabbitmqs_acknowledgement_timeout(

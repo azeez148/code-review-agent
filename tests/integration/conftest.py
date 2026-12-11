@@ -7,16 +7,20 @@ Run ``pytest -m "not integration"`` to deliberately skip them.
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.rabbitmq import RabbitMqContainer
 
-from review_agent.db.engine import create_db_engine
+from review_agent.db.engine import create_db_engine, create_session_factory, transaction
+from review_agent.github.models import Installation, PullRequest, Repository
+from review_agent.runs.service import sync_runs
 from review_agent.settings import Settings
 
 POSTGRES_IMAGE = "postgres:17-alpine"
@@ -94,3 +98,41 @@ def rabbitmq() -> Iterator[RabbitMqContainer]:
 def rabbitmq_url(rabbitmq: RabbitMqContainer) -> str:
     params = rabbitmq.get_connection_params()
     return f"amqp://guest:guest@{params.host}:{params.port}/%2F"
+
+
+@pytest.fixture
+def factory(migrated_engine: Engine) -> sessionmaker[Session]:
+    return create_session_factory(migrated_engine)
+
+
+@pytest.fixture
+def run_id(factory: sessionmaker[Session]) -> int:
+    """A queued run with its outbox message, created the way production does."""
+    installation = Installation(
+        github_installation_id=77, github_account_id=2, account_login="a", account_type="User"
+    )
+    repository = Repository(
+        installation=installation, github_repo_id=3, full_name="a/w", is_private=True
+    )
+    pr = PullRequest(
+        repository=repository,
+        number=1,
+        github_pr_id=4,
+        author_login="octocat",
+        author_type="User",
+        state="open",
+        is_draft=False,
+        is_fork=False,
+        merged=False,
+        base_ref="main",
+        base_sha="a" * 40,
+        head_ref="f",
+        head_sha="b" * 40,
+        github_updated_at=datetime.now(UTC),
+    )
+    with transaction(factory) as session:
+        session.add(pr)
+        session.flush()
+        run = sync_runs(session, pr.id, github_installation_id=77, review_repositories={"a/w"})
+        assert run is not None
+        return run.id

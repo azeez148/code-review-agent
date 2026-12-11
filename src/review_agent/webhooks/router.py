@@ -133,7 +133,12 @@ async def receive_github_webhook(
         # Persist first (above, committed), process second. Processing failures are
         # recorded as "failed" for replay; the response stays 202 because the delivery
         # *was* accepted, and a GitHub redelivery would only be seen as a duplicate.
-        result = await run_in_threadpool(process_delivery, session_factory, delivery)
+        result = await run_in_threadpool(
+            process_delivery,
+            session_factory,
+            delivery,
+            review_repositories=settings.review_repositories,
+        )
         _log.info(
             "webhook_processed",
             delivery_id=delivery_id,

@@ -1,0 +1,28 @@
+# Adds your GitHub App to the local stack, so the worker can publish checks:
+#
+#   docker compose -f compose.yaml -f compose.github.yaml up --build --wait
+#
+# Values come from .env. The private key stays outside the repository and the image:
+# it is mounted as a read-only secret file. Without this file the stack runs without
+# GitHub, as CI does, and runs complete without a check.
+
+x-github: &github
+  environment:
+    GITHUB_APP_ID: ${GITHUB_APP_ID:?set it in .env}
+    GITHUB_APP_CLIENT_ID: # passed on only if set
+    GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:?set it in .env}
+    GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?set it in .env}
+    GITHUB_APP_PRIVATE_KEY_FILE: /run/secrets/github_app_key
+    REVIEW_REPOSITORIES: ${REVIEW_REPOSITORIES?set it in .env}
+  secrets:
+    - github_app_key
+
+services:
+  api:
+    <<: *github
+  worker:
+    <<: *github
+
+secrets:
+  github_app_key:
+    file: ${GITHUB_APP_PRIVATE_KEY_FILE:?set it in .env}

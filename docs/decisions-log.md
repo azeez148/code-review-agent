@@ -25,4 +25,6 @@ Owner decisions on open questions. Each entry links to its ADR. "Open" means no 
 | D18 | Phase 2 plan | Five tasks (see the project record) | **Approved** | 2026-12-01 | |
 | D19 | Split Phase 3 | 3a durable run pipeline, 3b first check run | **Approved** | 2026-12-04 | 0005, 0006 |
 | D20 | Run policy defaults | Drafts wait until ready for review; forks need the manual trigger (Phase 6); bot authors skipped; closing a PR cancels its runs | **Approved as recommended** (configurable later) | 2026-12-04 | 0016 |
-| D21 | Repository for check runs (3b) | A throwaway test repository rather than `ssms-backend-fastapi` | **Later**, before 3b | | |
+| D21 | Repository for check runs (3b) | A throwaway test repository rather than `ssms-backend-fastapi` | **`azeez148/career-intelligence-platform`** | 2026-12-08 | |
+| D22 | Phase 3b plan | Five tasks (see the project record) | **Approved** | 2026-12-08 | |
+| D23 | Placeholder check result | Neutral, not success | **Neutral** | 2026-12-08 | 0017 |

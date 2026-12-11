@@ -22,6 +22,7 @@ from tests.payloads import FORK_REPO, INSTALLATION_ID, installation_event, pull_
 pytestmark = pytest.mark.integration
 
 A, B = "a1" * 20, "b2" * 20
+ALLOWED = frozenset({"acme/widgets"})
 _ids = itertools.count(1)
 
 Deliver = Callable[..., ProcessingResult]
@@ -36,17 +37,19 @@ def factory(migrated_engine: Engine) -> sessionmaker[Session]:
 def deliver(factory: sessionmaker[Session]) -> Deliver:
     """Deliver a PR event at a given minute, after making the installation known."""
 
-    def send(event: str, payload: dict[str, Any]) -> ProcessingResult:
+    def send(
+        event: str, payload: dict[str, Any], allowed: frozenset[str] = ALLOWED
+    ) -> ProcessingResult:
         delivery = Delivery(delivery_id=f"run-{next(_ids)}", event=event, payload=payload)
         record_delivery(factory, delivery, bot_login=None)
-        return process_delivery(factory, delivery)
+        return process_delivery(factory, delivery, review_repositories=allowed)
 
     send("installation", installation_event())
 
-    def pr(minute: int, **fields: Any) -> ProcessingResult:
+    def pr(minute: int, *, allowed: frozenset[str] = ALLOWED, **fields: Any) -> ProcessingResult:
         fields.setdefault("head_sha", A)
         stamp = f"2026-12-08T10:{minute:02d}:00Z"
-        return send("pull_request", pull_request_event(updated_at=stamp, **fields))
+        return send("pull_request", pull_request_event(updated_at=stamp, **fields), allowed)
 
     return pr
 
@@ -178,6 +181,8 @@ def test_force_push_back_to_a_reviewed_commit_stops_the_newer_run(
 @pytest.mark.parametrize(
     ("fields", "reason"),
     [
+        ({"allowed": frozenset()}, "repository_not_enabled"),
+        ({"allowed": frozenset({"acme/other"})}, "repository_not_enabled"),
         ({"draft": True}, "draft"),
         ({"head_repo": FORK_REPO}, "fork"),
         ({"author": {"id": 9, "login": "dependabot[bot]", "type": "Bot"}}, "bot_author"),
@@ -241,3 +246,13 @@ def test_simultaneous_events_for_one_pr_create_one_run(
     assert results == [ProcessingResult("processed")] * 4
     assert statuses(factory) == [(A, "queued")]
     assert len(outbox(factory)) == 1
+
+
+def test_removing_a_repository_from_the_allowlist_cancels_its_active_run(
+    factory: sessionmaker[Session], deliver: Deliver
+) -> None:
+    deliver(0)
+
+    deliver(1, action="labeled", allowed=frozenset())
+
+    assert statuses(factory) == [(A, "cancelled")]
