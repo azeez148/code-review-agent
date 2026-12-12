@@ -2,8 +2,8 @@
 
 Responsibility:
     Make authenticated HTTP calls to GitHub as the App (JWT) or as an installation
-    (installation token), with explicit timeouts, the pinned API version, rate-limit
-    observation, bounded retries, and errors that never contain credentials.
+    (installation token), with explicit timeouts, size limits, the pinned API version,
+    rate-limit observation, bounded retries, and errors that never contain credentials.
 
 Owns:
     Base URL, headers, timeouts, pagination, response parsing, ``GitHubApiError``, and
@@ -11,7 +11,8 @@ Owns:
 
 Does not own:
     Credential creation and caching (``github.auth``), long waits (a call gives up after
-    30 seconds of waiting and the job queue takes over), or deciding what to publish.
+    30 seconds of waiting and the job queue takes over), or deciding what to publish
+    or review. File contents are returned as bytes and never logged, stored or run.
 
 Boundaries:
     The only module that sends HTTP requests to GitHub (ADR-0001). Tokens travel only
@@ -22,9 +23,11 @@ Boundaries:
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from http import HTTPStatus
 from time import sleep as real_sleep
 from types import TracebackType
 from typing import Any, Final, Literal, Self
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict, SecretStr
@@ -36,6 +39,7 @@ from review_agent.github.auth import (
     create_app_jwt,
     utc_now,
 )
+from review_agent.github.changes import ChangedFile, Comparison
 from review_agent.log import get_logger
 from review_agent.settings import Settings
 
@@ -46,6 +50,11 @@ API_VERSION: Final = "2026-03-10"
 USER_AGENT: Final = "review-agent"
 DEFAULT_TIMEOUT: Final = httpx.Timeout(10.0, connect=5.0)
 PER_PAGE: Final = 100
+# Largest answer held in memory. File downloads set their own, much lower, limit.
+MAX_RESPONSE_BYTES: Final = 20 * 1024 * 1024
+# A comparison lists at most this many files, without saying that there are more.
+MAX_COMPARED_FILES: Final = 300
+RAW_CONTENT: Final = "application/vnd.github.raw+json"
 MAX_PAGES: Final = 50  # safety stop for pagination loops
 RATE_LIMIT_WARNING_FRACTION: Final = 0.1
 
@@ -85,6 +94,10 @@ class GitHubApiError(Exception):
         super().__init__(
             f"GitHub API {method} {path} returned {status_code} (request id {request_id})"
         )
+
+
+class ContentTooLargeError(Exception):
+    """An answer was larger than the caller allowed; the download was abandoned."""
 
 
 class _Response(BaseModel):
@@ -144,6 +157,18 @@ class _PullRequestItem(_Response):
     head: _PullRequestHead
 
 
+class _ComparedFile(_Response):
+    filename: str
+    status: str
+    sha: str | None = None
+    patch: str | None = None
+    previous_filename: str | None = None
+
+
+class _ComparisonResponse(_Response):
+    files: list[_ComparedFile] = []
+
+
 @dataclass(frozen=True, slots=True)
 class CheckOutput:
     """The text GitHub shows on a check; ``summary`` is Markdown, 65,535 characters at most."""
@@ -169,6 +194,22 @@ class InstallationSummary:
     account_login: str
     account_type: str
     suspended: bool
+
+
+def _read_limited(response: httpx.Response, max_bytes: int) -> httpx.Response:
+    """Read a streamed answer, giving up as soon as it exceeds ``max_bytes``.
+
+    Decompressed bytes are counted, because a small download can expand enormously.
+    """
+    body = bytearray()
+    for chunk in response.iter_bytes():
+        body += chunk
+        if len(body) > max_bytes:
+            raise ContentTooLargeError
+    # The body is already decoded, so headers describing its encoding no longer apply.
+    encoding = {"content-encoding", "content-length", "transfer-encoding"}
+    headers = [(k, v) for k, v in response.headers.multi_items() if k.lower() not in encoding]
+    return httpx.Response(response.status_code, headers=headers, content=bytes(body))
 
 
 def _is_rate_limited(response: httpx.Response) -> bool:
@@ -274,20 +315,25 @@ class GitHubAppClient:
         *,
         json: dict[str, Any] | None = None,
         idempotent: bool = True,
+        accept: str = "application/vnd.github+json",
+        max_bytes: int = MAX_RESPONSE_BYTES,
+        missing_is_normal: bool = False,
     ) -> httpx.Response:
         """Send one call, repeating it only when that is useful and safe.
 
         ``idempotent=False`` marks calls that would create a second object if repeated.
         Those are repeated only when GitHub certainly did not act on the first one: it
-        was never sent, or it was rejected by a rate limit.
+        was never sent, or it was rejected by a rate limit. ``missing_is_normal`` keeps
+        an expected 404 out of the log; it is still raised.
 
         Raises:
             GitHubApiError: any answer outside 2xx that was not retried away. Redirects
                 count: GitHub sends one for a renamed repository.
             httpx.TransportError: no answer, after the allowed attempts.
+            ContentTooLargeError: the answer exceeded ``max_bytes``.
         """
         headers = {
-            "Accept": "application/vnd.github+json",
+            "Accept": accept,
             "X-GitHub-Api-Version": API_VERSION,
             "User-Agent": USER_AGENT,
             **auth,
@@ -298,9 +344,11 @@ class GitHubAppClient:
         while True:
             backoff = BACKOFF_S * 2 ** (attempt - 1)
             try:
-                response = self._http.request(
+                with self._http.stream(
                     method, url, headers=headers, params=params, json=json
-                )
+                ) as response:
+                    if response.is_success:
+                        response = _read_limited(response, max_bytes)
             except _TRANSIENT_ERRORS as exc:
                 may_retry = idempotent or isinstance(exc, _NEVER_SENT_ERRORS)
                 if not may_retry or attempt == MAX_ATTEMPTS or waited + backoff > MAX_WAIT_S:
@@ -316,14 +364,15 @@ class GitHubAppClient:
                 )
                 delay = max(backoff, self._requested_wait(response, rate_limited=rate_limited))
                 if not may_retry or attempt == MAX_ATTEMPTS or waited + delay > MAX_WAIT_S:
-                    # Callers record only the error's type, so keep the facts here.
-                    _log.warning(
-                        "github_request_failed",
-                        method=method,
-                        path=path,
-                        status=response.status_code,
-                        github_request_id=response.headers.get("x-github-request-id"),
-                    )
+                    if not (missing_is_normal and response.status_code == HTTPStatus.NOT_FOUND):
+                        # Callers record only the error's type, so keep the facts here.
+                        _log.warning(
+                            "github_request_failed",
+                            method=method,
+                            path=path,
+                            status=response.status_code,
+                            github_request_id=response.headers.get("x-github-request-id"),
+                        )
                     raise GitHubApiError(
                         response.status_code,
                         method,
@@ -425,6 +474,87 @@ class GitHubAppClient:
             is_open=parsed.state == "open",
             updated_at=parsed.updated_at,
         )
+
+    def compare_commits(
+        self, installation_id: int, repository: str, base_sha: str, head_sha: str
+    ) -> Comparison:
+        """List what changed on the way to ``head_sha`` since it left ``base_sha``.
+
+        Commits are fixed, so the answer never changes. The PR's own file list would:
+        it always describes the latest push.
+        """
+        response = self._request(
+            "GET",
+            f"/repos/{repository}/compare/{base_sha}...{head_sha}",
+            self._installation_auth(installation_id),
+            {"per_page": 1},  # limits the commits, which we ignore; not the files
+        )
+        files = _ComparisonResponse.model_validate(response.json()).files
+        return Comparison(
+            files=tuple(
+                ChangedFile(
+                    path=file.filename,
+                    status=file.status,
+                    blob_sha=file.sha,
+                    patch=file.patch,
+                    previous_path=file.previous_filename,
+                )
+                for file in files
+            ),
+            truncated=len(files) >= MAX_COMPARED_FILES,
+        )
+
+    def read_blob(
+        self, installation_id: int, repository: str, blob_sha: str, *, max_bytes: int
+    ) -> bytes | None:
+        """Read file content by its Git blob ID, or ``None`` if there is no such blob.
+
+        Unlike a path, a blob ID always means the same content, and cannot lead through
+        a symlink to another file.
+
+        Raises:
+            ContentTooLargeError: if the content exceeds ``max_bytes``.
+        """
+        response = self._read_raw(
+            installation_id, f"/repos/{repository}/git/blobs/{blob_sha}", None, max_bytes
+        )
+        return None if response is None else response.content
+
+    def read_file(
+        self, installation_id: int, repository: str, path: str, *, ref: str, max_bytes: int
+    ) -> bytes | None:
+        """Read one file by path at commit ``ref``, or ``None`` if it is not there.
+
+        Follows symlinks within the repository, so use it only for commits we trust.
+
+        Raises:
+            ContentTooLargeError: if the content exceeds ``max_bytes``.
+        """
+        response = self._read_raw(
+            installation_id, f"/repos/{repository}/contents/{quote(path)}", {"ref": ref}, max_bytes
+        )
+        # For a directory or submodule GitHub ignores the raw format and describes it.
+        if response is None or not response.headers.get("content-type", "").startswith(RAW_CONTENT):
+            return None
+        return response.content
+
+    def _read_raw(
+        self, installation_id: int, url: str, params: dict[str, Any] | None, max_bytes: int
+    ) -> httpx.Response | None:
+        try:
+            return self._request(
+                "GET",
+                url,
+                self._installation_auth(installation_id),
+                params,
+                accept=RAW_CONTENT,
+                max_bytes=max_bytes,
+                missing_is_normal=True,
+            )
+        except GitHubApiError as exc:
+            if exc.status_code == HTTPStatus.NOT_FOUND:
+                return None
+            raise
 
     def ensure_check_run(
         self,

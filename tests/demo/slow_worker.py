@@ -16,13 +16,12 @@ Boundaries:
 """
 
 import time
-from collections.abc import Callable
-from dataclasses import replace
+from collections.abc import Mapping
 from typing import Any, Final
 from unittest.mock import patch
 
 from review_agent.runs import worker
-from review_agent.runs.pipeline import Stage, create_stages
+from review_agent.runs.pipeline import Execute, Stage, create_stages
 
 DELAY_S: Final = 45
 SLOW_STAGE: Final = "primary_review"
@@ -33,13 +32,8 @@ def _wait(_run_id: int) -> dict[str, Any]:
     return {"placeholder": True, "demo_delay_s": DELAY_S}
 
 
-def _slow_stages(
-    open_check: Callable[[int], dict[str, Any]], publish: Callable[[int], dict[str, Any]]
-) -> tuple[Stage, ...]:
-    return tuple(
-        replace(stage, execute=_wait) if stage.name == SLOW_STAGE else stage
-        for stage in create_stages(open_check, publish)
-    )
+def _slow_stages(real: Mapping[str, Execute]) -> tuple[Stage, ...]:
+    return create_stages({**real, SLOW_STAGE: _wait})
 
 
 def setup_worker() -> None:

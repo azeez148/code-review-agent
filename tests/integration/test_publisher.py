@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from review_agent.audit.models import AuditEvent
 from review_agent.db.engine import transaction
-from review_agent.github.client import API_BASE_URL, GitHubAppClient
+from review_agent.github.client import API_BASE_URL, CheckOutput, GitHubAppClient
 from review_agent.github.models import PullRequest
 from review_agent.runs.models import OutboxMessage, ReviewRun, ReviewStage
 from review_agent.runs.pipeline import (
@@ -26,13 +26,15 @@ from review_agent.runs.pipeline import (
 )
 from review_agent.runs.publisher import CheckPublisher
 from review_agent.runs.service import CLOSE_CHECK_TOPIC
-from review_agent.runs.worker import create_publisher
+from review_agent.runs.target import RunTargets
+from review_agent.runs.worker import create_github_client
 from review_agent.settings import Settings
 from tests.conftest import GitHubSettingsFactory
 
 pytestmark = pytest.mark.integration
 
 HEAD = "b" * 40
+RESULT = CheckOutput("The title", "The summary")
 CHECK_ID = 9_000_000_000  # larger than a 32-bit integer, like real ones
 
 
@@ -96,11 +98,17 @@ def client(rsa_private_key_pem: str) -> Iterator[GitHubAppClient]:
 
 @pytest.fixture
 def publisher(factory: sessionmaker[Session], client: GitHubAppClient) -> CheckPublisher:
-    return CheckPublisher(factory, client, {"a/w"})
+    return CheckPublisher(factory, client, RunTargets(factory, {"a/w"}))
 
 
 def stages_of(publisher: CheckPublisher) -> tuple[Stage, ...]:
-    return create_stages(publisher.open_check, publisher.publish_result)
+    """Only the stages that write to GitHub; ``test_preparation`` covers the others."""
+    return create_stages(
+        {
+            "open_check": publisher.open_check,
+            "publish": lambda run_id: publisher.publish_result(run_id, RESULT),
+        }
+    )
 
 
 def get_run(factory: sessionmaker[Session]) -> ReviewRun:
@@ -140,7 +148,7 @@ def test_a_run_is_shown_in_progress_then_neutral(
     (check,) = github.checks
     assert (check["name"], check["head_sha"]) == ("ai-review", HEAD)
     assert check["external_id"] == f"run-{run_id}"
-    assert "placeholders" in check["output"]["summary"]
+    assert check["output"] == {"title": "The title", "summary": "The summary"}
     assert get_run(factory).github_check_run_id == CHECK_ID
     assert close_requests(factory) == []
 
@@ -225,7 +233,7 @@ def test_a_crash_after_publishing_ends_in_the_same_result(
 def test_nothing_is_written_to_a_repository_outside_the_allowlist(
     factory: sessionmaker[Session], run_id: int, github: FakeGitHub, client: GitHubAppClient
 ) -> None:
-    publisher = CheckPublisher(factory, client, {"a/other"})
+    publisher = CheckPublisher(factory, client, RunTargets(factory, {"a/other"}))
 
     result = execute_run(factory, run_id, "w", stages=stages_of(publisher))
 
@@ -291,7 +299,7 @@ def test_some_checks_are_left_alone(
     if reason != "active":
         end_run(factory, "cancelled")
     if reason == "not_allowed":
-        publisher = CheckPublisher(factory, client, set())
+        publisher = CheckPublisher(factory, client, RunTargets(factory, set()))
     github.gone = reason == "gone"
     with transaction(factory) as session:
         repository = session.scalars(select(PullRequest)).one().repository
@@ -322,18 +330,18 @@ def test_a_check_created_while_its_run_ends_is_still_closed(
 
 
 def test_the_allowlist_ignores_the_case_of_repository_names(
-    factory: sessionmaker[Session], run_id: int, publisher: CheckPublisher
+    factory: sessionmaker[Session], run_id: int
 ) -> None:
     with transaction(factory) as session:
         session.scalars(select(PullRequest)).one().repository.full_name = "A/W"
 
-    assert publisher._load(run_id).repository == "A/W"
+    assert RunTargets(factory, {"a/w"}).load_allowed(run_id).repository == "A/W"
 
 
-def test_the_worker_publishes_only_with_a_configured_app(
-    factory: sessionmaker[Session], github_settings: GitHubSettingsFactory
+def test_the_worker_uses_github_only_with_a_configured_app(
+    github_settings: GitHubSettingsFactory,
 ) -> None:
     without_app = Settings(_env_file=None, database_url="postgresql://u:p@h/db")
 
-    assert create_publisher(without_app, factory) is None
-    assert create_publisher(github_settings(), factory) is not None
+    assert create_github_client(without_app) is None
+    assert create_github_client(github_settings()) is not None

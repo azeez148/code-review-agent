@@ -5,7 +5,7 @@
 **Time:** about 20 minutes.
 **Related:** [github-app.md](github-app.md) (App setup), the project record's "Phase 3b plan".
 
-Nothing is reviewed yet: the steps are placeholders, so the final result is always *neutral*.
+No AI reviews anything yet, so the final result is always *neutral*.
 
 > **Check runs on a public repository are public.** Their texts contain no code, and nothing is written to repositories outside `REVIEW_REPOSITORIES`.
 
@@ -48,7 +48,7 @@ In a clone of `career-intelligence-platform`, create a branch `demo/ai-review`, 
 | # | Do this | Expect on the PR |
 |---|---|---|
 | 1 | Open a PR from that branch (not as a draft) | `ai-review` in progress, "Review in progress" |
-| 2 | Wait about a minute | Neutral: "No code was reviewed yet" |
+| 2 | Wait about a minute | Neutral: "No AI review yet: …" |
 | 3 | Push a commit; once its check is in progress, push another | The first commit's check becomes cancelled, "Review stopped"; the second commit's check ends neutral |
 | 4 | Push a commit; once its check is in progress, close the PR | That check becomes cancelled |
 | 5 | Reopen the PR | A new check for the same commit, ending neutral |
@@ -93,3 +93,5 @@ Don't add `--volumes` unless you want to lose the database. After a reset, run n
 | `202`, but no run | Skipped: not in `REVIEW_REPOSITORIES`, a draft, a fork, or a bot author |
 | Worker logs `github_request_failed` with `403` | The App lacks **Checks: Read and write**, or you haven't accepted the new permission |
 | The check stays in progress | Read `docker compose logs worker` for `check_close_handled` or an error |
+| `ports are not available … forbidden by its access permissions` | Windows reserved that port; `netsh interface ipv4 show excludedportrange protocol=tcp` lists them. Set the port in `.env` to a free one below 49152, such as `POSTGRES_HOST_PORT=15432`, and change the port in `DATABASE_URL` to match |
+| The worker logs `Connection refused` for `rabbitmq` just after starting | Normal: RabbitMQ takes about 12 seconds to start, and the worker tries again every 3 seconds. It logs nothing when it connects, so the messages simply stop |

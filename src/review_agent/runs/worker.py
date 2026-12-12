@@ -5,7 +5,7 @@ Responsibility:
 
 Owns:
     The ``execute_review_run`` and ``close_check`` actors, their limits, and start-up,
-    including whether this worker publishes to GitHub.
+    including which parts make up a review.
 
 Does not own:
     What executing a run means (``runs.pipeline``) or sending outbox
@@ -21,7 +21,8 @@ import os
 import socket
 import uuid
 from collections.abc import Callable, Sequence
-from typing import Final
+from functools import partial
+from typing import Any, Final
 
 import dramatiq
 from sqlalchemy.orm import Session, sessionmaker
@@ -35,8 +36,11 @@ from review_agent.runs.broker import (
     REVIEW_QUEUE,
     create_broker,
 )
-from review_agent.runs.pipeline import MAX_ATTEMPTS, STAGES, Stage, create_stages, execute_run
+from review_agent.runs.pipeline import MAX_ATTEMPTS, Stage, create_stages, execute_run
+from review_agent.runs.preparation import Preparation
 from review_agent.runs.publisher import CheckPublisher
+from review_agent.runs.report import describe
+from review_agent.runs.target import RunTargets
 from review_agent.settings import Settings, get_settings
 
 TIME_LIMIT_MS: Final = 15 * 60 * 1000  # must stay below RabbitMQ's acknowledgement timeout
@@ -56,17 +60,21 @@ def declare_actor(
     broker: dramatiq.Broker,
     session_factory: sessionmaker[Session],
     *,
-    stages: Sequence[Stage] = STAGES,
+    new_stages: Callable[[], Sequence[Stage]] = create_stages,
     min_backoff_ms: int = MIN_BACKOFF_MS,
 ) -> dramatiq.Actor[[int], None]:
-    """Register the actor that executes review runs."""
+    """Register the actor that executes review runs.
+
+    ``new_stages`` is called for every execution, so that stages can share data in
+    memory without two runs ever seeing each other's code.
+    """
 
     def execute_review_run(run_id: int) -> None:
         # The audit trail and logs of everything this execution does share this ID.
         bind_request_id(f"run-{run_id}")
         owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex}"
         try:
-            result = execute_run(session_factory, run_id, owner, stages=stages)
+            result = execute_run(session_factory, run_id, owner, stages=new_stages())
             _log.info("review_run_executed", run_id=run_id, result=result.value)
         finally:
             clear_request_context()
@@ -115,18 +123,34 @@ def declare_close_actor(
     )(close)
 
 
-def create_publisher(
-    settings: Settings, session_factory: sessionmaker[Session]
-) -> CheckPublisher | None:
-    """Return the check publisher, or ``None`` if there is no GitHub App.
+def create_github_client(settings: Settings) -> GitHubAppClient | None:
+    """Return the GitHub client, or ``None`` if there is no GitHub App.
 
     Only development and test can lack one: ``Settings`` requires it elsewhere.
     """
     if not settings.github_app_configured:
-        _log.warning("github_app_not_configured", effect="runs complete without a check")
+        _log.warning("github_app_not_configured", effect="runs review nothing and show no check")
         return None
-    return CheckPublisher(
-        session_factory, GitHubAppClient.from_settings(settings), settings.review_repositories
+    return GitHubAppClient.from_settings(settings)
+
+
+def create_review_stages(
+    targets: RunTargets, github: GitHubAppClient, publisher: CheckPublisher
+) -> tuple[Stage, ...]:
+    """Return the stages for one execution, sharing one new workspace."""
+    preparation = Preparation(targets, github)
+
+    def publish(run_id: int) -> dict[str, Any]:
+        return publisher.publish_result(run_id, describe(preparation.result(run_id)))
+
+    return create_stages(
+        {
+            "open_check": publisher.open_check,
+            "resolve_config": preparation.resolve_config,
+            "compute_scope": preparation.compute_scope,
+            "build_context": preparation.build_context,
+            "publish": publish,
+        }
     )
 
 
@@ -137,13 +161,15 @@ def setup_worker() -> None:
     broker = create_broker(settings)
     engine = create_db_engine(settings, application_name="review-agent-worker")
     session_factory = create_session_factory(engine)
-    publisher = create_publisher(settings, session_factory)
-    if publisher is None:
+    github = create_github_client(settings)
+    if github is None:
         declare_actor(broker, session_factory)
         declare_close_actor(broker, lambda _run_id: False)  # there are no checks
     else:
-        stages = create_stages(publisher.open_check, publisher.publish_result)
-        declare_actor(broker, session_factory, stages=stages)
+        targets = RunTargets(session_factory, settings.review_repositories)
+        publisher = CheckPublisher(session_factory, github, targets)
+        new_stages = partial(create_review_stages, targets, github, publisher)
+        declare_actor(broker, session_factory, new_stages=new_stages)
         declare_close_actor(broker, publisher.close_check)
     dramatiq.set_broker(broker)
     _log.info("worker_started")

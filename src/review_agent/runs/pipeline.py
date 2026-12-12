@@ -6,7 +6,7 @@ Responsibility:
 
 Owns:
     Leases and heartbeats, fenced writes, stage checkpoints, the attempt limit, and
-    the stage list (review stages are placeholders until Phases 4 and 5).
+    the stage list (some are placeholders until Phase 5).
 
 Does not own:
     Message delivery and retry timing (``runs.worker``), GitHub checks
@@ -18,7 +18,7 @@ Boundaries:
 """
 
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -47,39 +47,47 @@ from review_agent.runs.states import (
 LEASE_S: Final = 90.0  # renewed every third of this
 MAX_ATTEMPTS: Final = 3  # counted when claiming, so worker crashes count too
 
+STAGE_NAMES: Final = (
+    "open_check",
+    "resolve_config",
+    "compute_scope",
+    "build_context",
+    "primary_review",
+    "finalize_findings",
+    "evaluate_policy",
+    "publish",
+)
+
+type Execute = Callable[[int], dict[str, Any]]
+
 _log = get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
 class Stage:
-    """A named step; ``execute`` receives the run ID and returns a small JSON summary."""
+    """A named step; ``execute`` receives the run ID and returns a small JSON summary.
+
+    The summary is stored, so it must never contain code or text from a pull request.
+    """
 
     name: str
-    execute: Callable[[int], dict[str, Any]]
+    execute: Execute
 
 
 def _placeholder(_run_id: int) -> dict[str, Any]:
     return {"placeholder": True}
 
 
-def create_stages(
-    open_check: Callable[[int], dict[str, Any]] = _placeholder,
-    publish: Callable[[int], dict[str, Any]] = _placeholder,
-) -> tuple[Stage, ...]:
-    """Return the stages in order; without arguments, nothing is written to GitHub."""
-    review = (
-        "resolve_config",
-        "compute_scope",
-        "build_context",
-        "primary_review",
-        "finalize_findings",
-        "evaluate_policy",
-    )
-    return (
-        Stage("open_check", open_check),
-        *(Stage(name, _placeholder) for name in review),
-        Stage("publish", publish),
-    )
+def create_stages(real: Mapping[str, Execute] | None = None) -> tuple[Stage, ...]:
+    """Return the stages in order, with placeholders for those not in ``real``.
+
+    Without arguments, nothing is read from or written to GitHub.
+    """
+    real = real or {}
+    if unknown := real.keys() - set(STAGE_NAMES):
+        msg = f"unknown stages: {sorted(unknown)}"
+        raise ValueError(msg)
+    return tuple(Stage(name, real.get(name, _placeholder)) for name in STAGE_NAMES)
 
 
 STAGES: Final = create_stages()
@@ -345,7 +353,7 @@ def _finish(
         run_id,
         owner,
         status=target,
-        # Placeholder stages review nothing, so a completed run is marked partial:
+        # Nothing is reviewed yet, so a completed run is marked partial:
         # policy must never treat it as a real pass. Phase 5 replaces this.
         outcome=RunOutcome.PASSED if completed else None,
         partial=completed,

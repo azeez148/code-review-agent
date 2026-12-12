@@ -53,8 +53,9 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bAIza[0-9A-Za-z_\-]{35}"),  # Google API keys
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/\-]+=*"),
 )
-# user:password@ inside any URL.
-_URL_CREDENTIALS = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@")
+# user:password@ inside any URL. Every repetition is bounded: with "*", a long dotted
+# word made each starting letter rescan to its end, and one line took minutes.
+_URL_CREDENTIALS = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]{0,31}://)[^/\s:@]{1,256}:[^/\s@]{1,256}@")
 
 _MAX_DEPTH = 8
 
