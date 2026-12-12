@@ -257,7 +257,7 @@ def test_outbox_to_completed_run_through_rabbitmq(
 def test_exhausted_retries_reach_the_dead_letter_queue_without_the_error_text(
     factory: sessionmaker[Session], broker: QuorumRabbitmqBroker
 ) -> None:
-    declare_actor(broker, factory, stages=Steps(fail).stages, min_backoff_ms=50)
+    declare_actor(broker, factory, new_stages=lambda: Steps(fail).stages, min_backoff_ms=50)
     worker = dramatiq.Worker(broker, worker_threads=1, worker_timeout=100)
     worker.start()
     body = None

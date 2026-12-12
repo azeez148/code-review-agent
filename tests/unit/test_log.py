@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import sys
+import time
 
 import pytest
 
@@ -191,3 +192,11 @@ def test_redact_text_leaves_ordinary_text_alone() -> None:
     text = "review of PR 12 at https://github.com/acme/repo took 41s, 1200 input_tokens"
 
     assert redact_text(text) == text
+
+
+def test_redacting_a_long_dotted_word_is_quick() -> None:
+    started = time.perf_counter()
+
+    redact_text("a." * 120_000)
+
+    assert time.perf_counter() - started < 1

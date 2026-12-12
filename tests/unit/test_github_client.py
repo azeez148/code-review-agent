@@ -1,5 +1,6 @@
 """Unit tests for the GitHub App client, with GitHub replaced by respx (no network)."""
 
+import gzip
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -10,11 +11,13 @@ import pytest
 import respx
 from pydantic import SecretStr
 
+from review_agent.github.changes import ChangedFile, Comparison
 from review_agent.github.client import (
     API_BASE_URL,
     API_VERSION,
     DEFAULT_TIMEOUT,
     CheckOutput,
+    ContentTooLargeError,
     GitHubApiError,
     GitHubAppClient,
     PullRequestState,
@@ -492,3 +495,201 @@ def test_pull_request_state_is_read_from_github(
     )
 
     assert client.get_pull_request_state(98765, REPO, 5) == PullRequestState(SHA, is_open, NOW)
+
+
+# --- reading code -------------------------------------------------------------
+
+BASE = "c" * 40
+BLOB = "d" * 40
+COMPARE_PATH = f"/repos/{REPO}/compare/{BASE}...{SHA}"
+BLOB_PATH = f"/repos/{REPO}/git/blobs/{BLOB}"
+CONFIG_PATH = f"/repos/{REPO}/contents/.ai-review.yml"
+RAW = {"content-type": "application/vnd.github.raw+json; charset=utf-8"}
+
+
+def read_blob(client: GitHubAppClient, max_bytes: int = 100) -> bytes | None:
+    return client.read_blob(98765, REPO, BLOB, max_bytes=max_bytes)
+
+
+def read_config(client: GitHubAppClient) -> bytes | None:
+    return client.read_file(98765, REPO, ".ai-review.yml", ref=BASE, max_bytes=100)
+
+
+def test_comparison_lists_changed_files(client: GitHubAppClient, github: respx.MockRouter) -> None:
+    token_route(github)
+    github.get(COMPARE_PATH).respond(
+        200,
+        json={
+            "files": [
+                {"filename": "a.py", "status": "modified", "sha": BLOB, "patch": "@@ -1 +1 @@"},
+                {"filename": "logo.png", "status": "added", "sha": BLOB},
+                {
+                    "filename": "new.py",
+                    "status": "renamed",
+                    "sha": None,
+                    "previous_filename": "old.py",
+                },
+            ]
+        },
+    )
+
+    assert client.compare_commits(98765, REPO, BASE, SHA) == Comparison(
+        files=(
+            ChangedFile("a.py", "modified", BLOB, "@@ -1 +1 @@", None),
+            ChangedFile("logo.png", "added", BLOB, None, None),
+            ChangedFile("new.py", "renamed", None, None, "old.py"),
+        ),
+        truncated=False,
+    )
+
+
+@pytest.mark.parametrize(("count", "truncated"), [(299, False), (300, True)])
+def test_comparison_at_githubs_file_limit_counts_as_truncated(
+    client: GitHubAppClient, github: respx.MockRouter, count: int, truncated: bool
+) -> None:
+    token_route(github)
+    files = [{"filename": f"{i}.py", "status": "added"} for i in range(count)]
+    github.get(COMPARE_PATH).respond(200, json={"files": files})
+
+    assert client.compare_commits(98765, REPO, BASE, SHA).truncated is truncated
+
+
+def test_comparison_of_an_unknown_commit_is_an_error(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    token_route(github)
+    github.get(COMPARE_PATH).respond(404)
+
+    with pytest.raises(GitHubApiError):
+        client.compare_commits(98765, REPO, BASE, SHA)
+
+
+def test_blob_is_read_byte_for_byte(client: GitHubAppClient, github: respx.MockRouter) -> None:
+    token_route(github)
+    content = b"\xef\xbb\xbfx = '\xff'\r\n"
+    route = github.get(BLOB_PATH).respond(200, content=content)
+
+    assert read_blob(client) == content
+    assert route.calls.last.request.headers["accept"] == "application/vnd.github.raw+json"
+
+
+@pytest.mark.parametrize(("size", "allowed"), [(100, True), (101, False)])
+def test_blob_size_is_limited(
+    client: GitHubAppClient, github: respx.MockRouter, size: int, allowed: bool
+) -> None:
+    token_route(github)
+    route = github.get(BLOB_PATH).respond(200, content=b"x" * size)
+
+    if allowed:
+        assert read_blob(client) == b"x" * size
+    else:
+        with pytest.raises(ContentTooLargeError):
+            read_blob(client)
+    assert route.call_count == 1  # too large is not a reason to retry
+
+
+class CountingStream(httpx.SyncByteStream):
+    """An endless body without a declared length; counts what was taken from it."""
+
+    def __init__(self) -> None:
+        """Start with nothing sent."""
+        self.sent = 0
+
+    def __iter__(self) -> Iterator[bytes]:
+        """Send 10 bytes at a time, forever."""
+        while True:
+            self.sent += 10
+            yield b"x" * 10
+
+
+def test_an_endless_download_is_abandoned_at_the_limit(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    token_route(github)
+    stream = CountingStream()
+    github.get(BLOB_PATH).mock(return_value=httpx.Response(200, stream=stream))
+
+    with pytest.raises(ContentTooLargeError):
+        read_blob(client)
+
+    assert stream.sent == 110
+
+
+def test_the_limit_counts_decompressed_bytes(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    token_route(github)
+    bomb = gzip.compress(b"x" * 10_000)
+    assert len(bomb) < 100
+    github.get(BLOB_PATH).mock(
+        side_effect=lambda _request: httpx.Response(
+            200, headers={"content-encoding": "gzip"}, content=bomb
+        )
+    )
+
+    with pytest.raises(ContentTooLargeError):
+        read_blob(client)
+    assert read_blob(client, max_bytes=10_000) == b"x" * 10_000
+
+
+def test_file_is_read_at_the_given_commit(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    token_route(github)
+    route = github.get(CONFIG_PATH).respond(200, content=b"version: 1\n", headers=RAW)
+
+    assert read_config(client) == b"version: 1\n"
+    assert route.calls.last.request.url.params["ref"] == BASE
+
+
+def test_missing_content_is_none_and_not_logged_as_a_failure(
+    client: GitHubAppClient, github: respx.MockRouter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from review_agent.log import configure_logging
+    from review_agent.settings import LogFormat, Settings
+
+    configure_logging(
+        Settings(_env_file=None, database_url="postgresql://u:p@h/db", log_format=LogFormat.JSON)
+    )
+    token_route(github)
+    github.get(CONFIG_PATH).respond(404)
+    github.get(BLOB_PATH).respond(404)
+
+    assert read_config(client) is None
+    assert read_blob(client) is None
+    assert "github_request_failed" not in capsys.readouterr().out
+
+
+def test_a_directory_is_not_mistaken_for_a_file(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    token_route(github)
+    github.get(CONFIG_PATH).respond(200, json=[{"name": "x"}])
+
+    assert read_config(client) is None
+
+
+def test_other_failures_while_reading_are_errors(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    token_route(github)
+    github.get(BLOB_PATH).respond(403)
+
+    with pytest.raises(GitHubApiError):
+        read_blob(client)
+
+
+def test_a_download_that_breaks_halfway_is_retried(
+    client: GitHubAppClient, github: respx.MockRouter
+) -> None:
+    class Broken(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield b"half"
+            raise httpx.ReadError("reset")
+
+    token_route(github)
+    github.get(BLOB_PATH).mock(
+        side_effect=[httpx.Response(200, stream=Broken()), httpx.Response(200, content=b"whole")]
+    )
+
+    assert read_blob(client) == b"whole"

@@ -28,3 +28,5 @@ Owner decisions on open questions. Each entry links to its ADR. "Open" means no 
 | D21 | Repository for check runs (3b) | A throwaway test repository rather than `ssms-backend-fastapi` | **`azeez148/career-intelligence-platform`** | 2026-12-08 | |
 | D22 | Phase 3b plan | Five tasks (see the project record) | **Approved** | 2026-12-08 | |
 | D23 | Placeholder check result | Neutral, not success | **Neutral** | 2026-12-08 | 0017 |
+| D24 | Phase 4 plan | Five tasks (see the project record) | **Approved** | 2026-12-11 | 0011, 0012 |
+| D25 | Phase 4 defaults | Invalid `.ai-review.yml`: use the defaults and say so in the check. Limits per run: 50 files, 256 KB per file, about 60,000 tokens | **Approved as recommended** | 2026-12-11 | 0014, 0016 |

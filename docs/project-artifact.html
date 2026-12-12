@@ -145,6 +145,7 @@ html { scroll-behavior: smooth; }
     <li><a href="#phase1">Phase 1 plan</a></li>
     <li><a href="#phase2">Phase 2 plan</a></li>
     <li><a href="#phase3">Phase 3 plan</a></li>
+    <li><a href="#phase4">Phase 4 plan</a></li>
     <li><a href="#learning">Learning notes</a></li>
     <li><a href="#files">File structure</a></li>
     <li><a href="#facts">Platform facts</a></li>
@@ -173,13 +174,13 @@ html { scroll-behavior: smooth; }
 
 <section id="status">
   <h2>Status</h2>
-  <p>Phases 0 and 1 are complete. Phase 1 was merged into <code>develop</code> through PR #1, and the owner reported a green CI run on 2026-11-30. Phase 2 was approved on 2026-12-01 and is in progress on <code>feature/phase-2-github-intake</code>. Tasks 1–4 are done locally and their checks pass; uncommitted. <code>.env.example</code> placeholders were restored on 2026-12-02. Rotating the dev webhook secret is still an open owner action (see Known issues).</p>
+  <p>Phases 0 to 3 are complete and merged into <code>develop</code> (PRs #1 to #4, CI green). Real pull requests now show an <code>ai-review</code> check; the review itself is still a placeholder. Phase 4 is in progress.</p>
   <div class="phases">
     <div class="phase"><span class="num">PHASE 0</span><span class="name">Architecture &amp; decisions</span><span class="badge s-implemented">Complete</span></div>
     <div class="phase"><span class="num">PHASE 1</span><span class="name">Foundation &amp; CI</span><span class="badge s-verified">Complete</span></div>
-    <div class="phase current"><span class="num">PHASE 2</span><span class="name">GitHub App &amp; webhook intake</span><span class="badge s-verified">Complete</span></div>
-    <div class="phase"><span class="num">PHASE 3</span><span class="name">Broker, outbox &amp; run state machine</span><span class="badge s-inprogress">3a complete · 3b 5/5, merge pending</span></div>
-    <div class="phase"><span class="num">PHASE 4</span><span class="name">Scope, config &amp; context</span><span class="badge s-proposed">Proposed</span></div>
+    <div class="phase"><span class="num">PHASE 2</span><span class="name">GitHub App &amp; webhook intake</span><span class="badge s-verified">Complete</span></div>
+    <div class="phase"><span class="num">PHASE 3</span><span class="name">Broker, outbox &amp; run state machine</span><span class="badge s-verified">Complete</span></div>
+    <div class="phase current"><span class="num">PHASE 4</span><span class="name">Scope, config &amp; context</span><span class="badge s-inprogress">5/5 done · not merged</span></div>
     <div class="phase"><span class="num">PHASE 5</span><span class="name">Primary AI review &amp; publishing v1</span><span class="badge s-proposed">Proposed</span></div>
     <div class="phase"><span class="num">PHASE 6</span><span class="name">Findings lifecycle &amp; reconciliation</span><span class="badge s-proposed">Proposed</span></div>
     <div class="phase"><span class="num">PHASE 7</span><span class="name">Critic &amp; review levels</span><span class="badge s-proposed">Proposed</span></div>
@@ -194,7 +195,7 @@ html { scroll-behavior: smooth; }
 
 <section id="decisions">
   <h2>Open decisions</h2>
-  <p>All Phase 0 decisions were answered by the owner on 2026-11-26. The full list is in <code>docs/decisions-log.md</code>. The only open item is approval of the Phase 1 plan.</p>
+  <p>All Phase 0 decisions were answered by the owner on 2026-11-26. The full list is in <code>docs/decisions-log.md</code>. There are no open questions right now.</p>
   <div class="decisions">
     <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Phase 2 plan (2026-12-01)</span><span class="r">Staging is split out and done only after all development work (D14). The GitHub client is our own on httpx + PyJWT (D15). The owner registers the dev App (D16). The domain is decided later (D17).</span></div>
     <div class="decision"><span class="badge s-approved">Approved</span><span class="q">Broker: RabbitMQ with Dramatiq</span><span class="r">Durable quorum queues and acknowledgement after processing suit multi-minute jobs. Redis is not used.</span></div>
@@ -676,9 +677,9 @@ html { scroll-behavior: smooth; }
     <tbody>
       <tr><td class="n">0</td><td>ADRs, this record, verified platform facts, working agreements</td><td>Code</td><td><span class="badge s-implemented">Complete</span></td></tr>
       <tr><td class="n">1</td><td>uv project, settings, logging, SQLAlchemy and Alembic, FastAPI factory, <code>/healthz</code> and <code>/readyz</code>, Compose, GitHub Actions CI</td><td>Domain tables</td><td><span class="badge s-verified">Complete</span></td></tr>
-      <tr><td class="n">2</td><td>GitHub App, tokens, HMAC, dedup, installation and PR sync, bot filter (see <a href="#phase2">Phase 2 plan</a>)</td><td>Reviewing, the queue, staging</td><td><span class="badge s-inprogress">In progress · 4/5</span></td></tr>
-      <tr><td class="n">3</td><td>RabbitMQ + Dramatiq, outbox relay, run leases and fencing, run and stage states, supersession, cancellation, stub stages, minimal check run</td><td>AI</td><td><span class="badge s-proposed">Proposed</span></td></tr>
-      <tr><td class="n">4</td><td>Diff parsing, eligible lines, filters, language detection, <code>.ai-review.yml</code>, context builder</td><td>LLM</td><td><span class="badge s-proposed">Proposed</span></td></tr>
+      <tr><td class="n">2</td><td>GitHub App, tokens, HMAC, dedup, installation and PR sync, bot filter (see <a href="#phase2">Phase 2 plan</a>)</td><td>Reviewing, the queue, staging</td><td><span class="badge s-verified">Complete</span></td></tr>
+      <tr><td class="n">3</td><td>RabbitMQ + Dramatiq, outbox relay, run leases and fencing, run and stage states, supersession, cancellation, stub stages, minimal check run</td><td>AI</td><td><span class="badge s-verified">Complete</span></td></tr>
+      <tr><td class="n">4</td><td>Diff parsing, eligible lines, filters, language detection, <code>.ai-review.yml</code>, context builder</td><td>LLM</td><td><span class="badge s-inprogress">5/5 done · not merged</span></td></tr>
       <tr><td class="n">5</td><td>LLM port and 2 adapters, structured output, budgets, cost, validator, check run and inline comments, eval harness v0</td><td>Critic, cross-commit lifecycle</td><td><span class="badge s-proposed">Proposed</span></td></tr>
       <tr><td class="n">6</td><td>Fingerprints, matching, lifecycle, comment reconciliation, manual triggers, reconciliation sweep</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
       <tr><td class="n">7</td><td>Critic modes, level profiles, routing, partial reporting, critic eval</td><td></td><td><span class="badge s-proposed">Proposed</span></td></tr>
@@ -726,10 +727,10 @@ html { scroll-behavior: smooth; }
   <div class="tablewrap"><table>
     <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
     <tbody>
-      <tr><td class="n">1 ✓</td><td>Project skeleton and tooling <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">pyproject.toml, uv.lock, .python-version, .gitignore, src/review_agent/__init__.py</td><td><code>uv sync</code> works; <code>ruff check</code>, <code>ruff format --check</code> and <code>mypy --strict src</code> pass.</td></tr>
-      <tr><td class="n">2 ✓</td><td>Settings and structured logging <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/settings.py, log.py (renamed from logging.py to avoid shadowing the stdlib), .env.example; tests/unit/test_settings.py, test_log.py</td><td>Startup fails clearly when <code>DATABASE_URL</code> is missing. Secrets are <code>SecretStr</code> and never appear in logs (tests prove redaction). The request-ID mechanism is built and tested; HTTP middleware wiring moves to Task 4.</td></tr>
-      <tr><td class="n">3 ✓</td><td>Database layer and Alembic baseline <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/db/engine.py, base.py; alembic.ini; migrations/env.py, script.py.mako, versions/…_0001_baseline.py; tests/integration/*, tests/unit/test_db_base.py</td><td>Integration tests on real Postgres: <code>alembic upgrade head</code> succeeds; the transaction helper commits on success and rolls back on an exception. Constraints get a naming convention.</td></tr>
-      <tr><td class="n">4 ✓</td><td>App factory and health endpoints <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/main.py (factory, lifespan, request-context middleware), health.py; tests/unit/test_app.py, tests/integration/test_health.py, tests/conftest.py</td><td><code>/healthz</code> returns 200 without touching the DB. <code>/readyz</code> returns 200 when the DB is reachable and 503 within about 2 seconds when it isn't.</td></tr>
+      <tr><td class="n">1 ✓</td><td>Project skeleton and tooling <span class="badge s-verified">Checks pass</span></td><td class="mono">pyproject.toml, uv.lock, .python-version, .gitignore, src/review_agent/__init__.py</td><td><code>uv sync</code> works; <code>ruff check</code>, <code>ruff format --check</code> and <code>mypy --strict src</code> pass.</td></tr>
+      <tr><td class="n">2 ✓</td><td>Settings and structured logging <span class="badge s-verified">Checks pass</span></td><td class="mono">src/review_agent/settings.py, log.py (renamed from logging.py to avoid shadowing the stdlib), .env.example; tests/unit/test_settings.py, test_log.py</td><td>Startup fails clearly when <code>DATABASE_URL</code> is missing. Secrets are <code>SecretStr</code> and never appear in logs (tests prove redaction). The request-ID mechanism is built and tested; HTTP middleware wiring moves to Task 4.</td></tr>
+      <tr><td class="n">3 ✓</td><td>Database layer and Alembic baseline <span class="badge s-verified">Checks pass</span></td><td class="mono">src/review_agent/db/engine.py, base.py; alembic.ini; migrations/env.py, script.py.mako, versions/…_0001_baseline.py; tests/integration/*, tests/unit/test_db_base.py</td><td>Integration tests on real Postgres: <code>alembic upgrade head</code> succeeds; the transaction helper commits on success and rolls back on an exception. Constraints get a naming convention.</td></tr>
+      <tr><td class="n">4 ✓</td><td>App factory and health endpoints <span class="badge s-verified">Checks pass</span></td><td class="mono">src/review_agent/main.py (factory, lifespan, request-context middleware), health.py; tests/unit/test_app.py, tests/integration/test_health.py, tests/conftest.py</td><td><code>/healthz</code> returns 200 without touching the DB. <code>/readyz</code> returns 200 when the DB is reachable and 503 within about 2 seconds when it isn't.</td></tr>
       <tr><td class="n">5 ✓</td><td>Docker, Compose and CI <span class="badge s-verified">Local checks pass · CI green</span></td><td class="mono">Dockerfile, .dockerignore, compose.yaml, .github/workflows/ci.yml</td><td>A non-root image runs <code>api</code> or <code>migrate</code>. <code>docker compose up</code> gives <code>/readyz</code> 200. CI runs lint, format, types, tests and the image build on every PR.</td></tr>
     </tbody>
   </table></div>
@@ -741,7 +742,7 @@ html { scroll-behavior: smooth; }
 
 <section id="phase2">
   <h2>Phase 2 plan: GitHub App and webhook intake</h2>
-  <p><span class="badge s-approved">Approved 2026-12-01</span> <span class="badge s-inprogress">All 5 tasks done, live demo passed; merge pending</span> <strong>Objective:</strong> GitHub can tell us about installations and pull requests, and we record them correctly. Every delivery is authenticated, recorded exactly once, and turned into up-to-date rows for installations, repositories and PRs. Nothing is reviewed yet.</p>
+  <p><span class="badge s-approved">Approved 2026-12-01</span> <span class="badge s-verified">Complete: live demo passed, merged in PR #2</span> <strong>Objective:</strong> GitHub can tell us about installations and pull requests, and we record them correctly. Every delivery is authenticated, recorded exactly once, and turned into up-to-date rows for installations, repositories and PRs. Nothing is reviewed yet.</p>
   <p><strong>Why this phase exists:</strong> every later phase starts from "a PR at head SHA X needs review". This phase makes that input trustworthy (signed), idempotent (duplicates do nothing) and tenant-scoped (every row belongs to an installation).</p>
 
   <h3>Staging deploy split out (approved, D14)</h3>
@@ -768,9 +769,9 @@ html { scroll-behavior: smooth; }
   <div class="tablewrap"><table>
     <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
     <tbody>
-      <tr><td class="n">1 ✓</td><td>GitHub App registration and credentials config <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">docs/runbooks/github-app.md; settings.py (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY or _FILE, GITHUB_WEBHOOK_SECRET, GITHUB_APP_SLUG); .env.example</td><td>A step-by-step runbook registers a <em>dev</em> App with the minimal permissions and events from ADR-0007. Settings reject a malformed PEM key and a short webhook secret, without echoing either. Secrets are <code>SecretStr</code>. The key can come from a file path, for container secret mounts.</td></tr>
-      <tr><td class="n">2 ✓</td><td>Domain tables and migration 0002 <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/github/models.py, webhooks/models.py, db/models.py (model registry), db/base.py (id and timestamp mixins), dependencies.py (session factory dependency; moved out of db/ so db doesn't depend on FastAPI); migrations/versions/2026_12_01_0002_github_intake_tables.py</td><td>Tables <code>installations</code>, <code>repositories</code>, <code>pull_requests</code> and <code>webhook_deliveries</code>, with the constraints in the data model. Integration tests: upgrade, check and downgrade round trip; unique constraints enforced; every repository and PR row reaches an installation.</td></tr>
-      <tr><td class="n">3 ✓</td><td>Webhook endpoint: verify, deduplicate, record <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/webhooks/{signature,intake,router}.py; dependencies.py (SettingsDep)</td><td><code>POST /webhooks/github</code>:
+      <tr><td class="n">1 ✓</td><td>GitHub App registration and credentials config <span class="badge s-verified">Checks pass</span></td><td class="mono">docs/runbooks/github-app.md; settings.py (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY or _FILE, GITHUB_WEBHOOK_SECRET, GITHUB_APP_SLUG); .env.example</td><td>A step-by-step runbook registers a <em>dev</em> App with the minimal permissions and events from ADR-0007. Settings reject a malformed PEM key and a short webhook secret, without echoing either. Secrets are <code>SecretStr</code>. The key can come from a file path, for container secret mounts.</td></tr>
+      <tr><td class="n">2 ✓</td><td>Domain tables and migration 0002 <span class="badge s-verified">Checks pass</span></td><td class="mono">src/review_agent/github/models.py, webhooks/models.py, db/models.py (model registry), db/base.py (id and timestamp mixins), dependencies.py (session factory dependency; moved out of db/ so db doesn't depend on FastAPI); migrations/versions/2026_12_01_0002_github_intake_tables.py</td><td>Tables <code>installations</code>, <code>repositories</code>, <code>pull_requests</code> and <code>webhook_deliveries</code>, with the constraints in the data model. Integration tests: upgrade, check and downgrade round trip; unique constraints enforced; every repository and PR row reaches an installation.</td></tr>
+      <tr><td class="n">3 ✓</td><td>Webhook endpoint: verify, deduplicate, record <span class="badge s-verified">Checks pass</span></td><td class="mono">src/review_agent/webhooks/{signature,intake,router}.py; dependencies.py (SettingsDep)</td><td><code>POST /webhooks/github</code>:
         <ul>
           <li>HMAC is checked over the raw body with a constant-time compare <em>before</em> any parsing or database write. A missing or invalid signature returns 401 and nothing is stored.</li>
           <li>Bodies larger than the cap return 413.</li>
@@ -778,7 +779,7 @@ html { scroll-behavior: smooth; }
           <li>Events from our own bot and unsupported events are recorded as ignored and return 202.</li>
           <li>No payload content in logs.</li>
         </ul></td></tr>
-      <tr><td class="n">4 ✓</td><td>Event handlers: installation, repository and PR state <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">src/review_agent/webhooks/handlers.py; github/payloads.py (planned as webhooks/events.py, moved so dependencies point webhooks → github only); github/store.py (added: the github package owns writes to its tables); tests/payloads.py</td><td>
+      <tr><td class="n">4 ✓</td><td>Event handlers: installation, repository and PR state <span class="badge s-verified">Checks pass</span></td><td class="mono">src/review_agent/webhooks/handlers.py; github/payloads.py (planned as webhooks/events.py, moved so dependencies point webhooks → github only); github/store.py (added: the github package owns writes to its tables); tests/payloads.py</td><td>
         <ul>
           <li><code>installation</code> created, deleted, suspend and unsuspend, and <code>installation_repositories</code> added and removed, keep rows current.</li>
           <li><code>pull_request</code> opened, reopened, synchronize, edited (base changed), ready_for_review, converted_to_draft and closed upsert the PR with head and base SHAs, <code>is_fork</code>, <code>is_draft</code> and author type.</li>
@@ -873,7 +874,7 @@ html { scroll-behavior: smooth; }
     <li>For 3b: the target repository for check runs. The dev App is on the real <code>ssms-backend-fastapi</code>; a throwaway test repository is recommended.</li>
   </ol>
   <h3>Phase 3b plan: the first check run</h3>
-  <p><span class="badge s-approved">Approved 2026-12-08 (D22, D23)</span> <span class="badge s-inprogress">Tasks 1–4 of 5 done locally</span> <strong>Objective:</strong> a pull request in the test repository shows an <code>ai-review</code> check that follows its review run from start to finish. The review itself is still a placeholder.</p>
+  <p><span class="badge s-approved">Approved 2026-12-08 (D22, D23)</span> <span class="badge s-verified">Complete: merged in PR #4, CI green, live demo passed</span> <strong>Objective:</strong> a pull request in the test repository shows an <code>ai-review</code> check that follows its review run from start to finish. The review itself is still a placeholder.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
     <tbody>
@@ -886,6 +887,45 @@ html { scroll-behavior: smooth; }
   </table></div>
   <p><strong>Excluded:</strong> reading code, AI calls, comments, findings, and using the check as a merge gate (Phase 11).</p>
   <p><strong>Found while planning:</strong> the smoke run shows the App installed on six <code>ssms-*</code> repositories but not on the chosen <code>career-intelligence-platform</code>. Without an allowlist, a running worker would post checks on all six.</p>
+</section>
+
+<section id="phase4">
+  <h2>Phase 4 plan: scope, config and context</h2>
+  <p><span class="badge s-approved">Approved 2026-12-11 (D24, D25)</span> <span class="badge s-inprogress">All 5 tasks done locally; live demo passed; not merged</span> <strong>Objective:</strong> for a real pull request, work out exactly what an AI reviewer would be given, and show the scope in the check. No AI is called yet.</p>
+  <h3>Design</h3>
+  <ul>
+    <li><strong>Everything is read by commit, not by branch.</strong> The changes come from comparing the run's base and head commits, and files are fetched by their content ID. A push in the middle of a run can't mix two versions. The PR's own file list can't be used: it always describes the latest commit.</li>
+    <li><strong>Source code is never stored in our database.</strong> Stage records hold only counts, paths, reasons and the settings used. After a crash the code is fetched again; fixed commits guarantee the same result.</li>
+    <li><strong>Code is parsed as text, never run or imported</strong> (D3).</li>
+    <li><strong>Nothing is dropped silently.</strong> Every skipped file has a reason, shown in the check. If a limit is reached, the run is marked partial.</li>
+    <li><strong>Secrets are replaced before anything else sees the code</strong>, so Phase 5 can't send them to a provider. Line numbers stay the same.</li>
+    <li><strong>No migration:</strong> the existing stage summaries hold the new records.</li>
+  </ul>
+  <h3>Tasks</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Task</th><th>Files</th><th>Acceptance and tests</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1 ✓</td><td>Read code from GitHub <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">github/client.py</td><td>Compare two commits; read a file by content ID; read one file at a commit. Downloads stop at a size limit, even if GitHub's size is missing or wrong. A missing file is "absent", not an error.</td></tr>
+      <tr><td class="n">2 ✓</td><td>Scope: what to review <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">scope/{patch,files}.py; github/changes.py</td><td>Turns each file's patch into the line numbers a finding may point to (ADR-0012). Skips deleted, binary, generated, vendored, lock and unsupported files, each with a reason. Pure functions. Tests include awkward patches: several hunks, renames, no final newline, missing patch.</td></tr>
+      <tr><td class="n">3 ✓</td><td>Repository settings <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">config/ (new); PyYAML</td><td><code>.ai-review.yml</code> from the base commit, with three settings: <code>version</code>, <code>enabled</code>, <code>ignore</code>. Safe YAML loading with a size limit; aliases are refused ("YAML bombs"). A PR that edits the file doesn't change its own review (threat T2).</td></tr>
+      <tr><td class="n">4 ✓</td><td>Context: what the reviewer sees <span class="badge s-verified">Checks pass (uncommitted)</span></td><td class="mono">context/ (new)</td><td>Numbered code: the whole file if small, otherwise the lines around each change. Secrets replaced. Fits a token limit; what doesn't fit is listed. The same input always gives the same output.</td></tr>
+      <tr><td class="n">5 ✓</td><td>Connect and demonstrate <span class="badge s-verified">Checks and live demo pass (uncommitted)</span></td><td class="mono">runs/{target,preparation,report}.py (new); runs/pipeline.py; runs/worker.py; runs/publisher.py</td><td>The first three review stages become real. The check lists what would be reviewed and what was skipped, with file names made safe to display. Still neutral. Live demo on a real PR, including a settings file that the PR itself tries to change.</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Excluded:</strong> AI calls, findings, comments (Phase 5); running any tool on the code (Phase 8); symbol lookup across files (later, if evaluation shows a need).</p>
+  <h3>Impact and risks</h3>
+  <ul>
+    <li><strong>Pipeline change:</strong> stages currently can't share data. Each execution gets its own in-memory workspace, so the stage list is built per execution. This touches crash recovery, so it needs the most careful review.</li>
+    <li><strong>GitHub limits:</strong> a comparison lists at most 300 files, and some files come without a patch. Both become "skipped, with a reason".</li>
+    <li><strong>Public information:</strong> the check will name files. On a public repository those names are already public.</li>
+    <li><strong>Token counts are estimates.</strong> Exact counting would send code to a provider; Phase 5 compares the estimate with real usage.</li>
+    <li><strong>Changing a PR's target branch</strong> still doesn't start a new run (known issue, Phase 6).</li>
+  </ul>
+  <h3>Decisions (D25)</h3>
+  <ul>
+    <li><strong>Invalid <code>.ai-review.yml</code>:</strong> the defaults are used, and the check says so.</li>
+    <li><strong>Limits per run:</strong> 50 files, 256 KB per file, about 60,000 tokens. Beyond that, the review is partial.</li>
+  </ul>
 </section>
 
 <section id="learning">
@@ -1571,6 +1611,101 @@ html { scroll-behavior: smooth; }
     <dt>Deeper</dt><dd>The broker hands a worker process at most "prefetch" unfinished messages. Fewer than the number of threads leaves threads idle; more makes messages sit behind long jobs, where their acknowledgement timer is already running. For long jobs, prefetch equal to threads is the balance.</dd>
     <dt>In this project</dt><dd><code>dramatiq_queue_prefetch</code> in <code>compose.yaml</code> was 1 with 2 threads, so closing a check waited for the running review. No test could see it; the live demo did.</dd>
   </dl></details>
+
+  <h3>Phase 4 · Task 1: reading code safely</h3>
+  <details><summary>Pin what you read</summary><dl>
+    <dt>Simple</dt><dd>Quote page 12 of the second edition, not "the latest book", or the page may change while you read.</dd>
+    <dt>Deeper</dt><dd>A branch is a moving pointer; a commit ID never changes. Git also names each file's content by a hash of it, the blob ID. Reading by those IDs means a push during a run can't mix versions, and a retry after a crash sees exactly the same code. A blob ID also can't lead through a symlink to a different file.</dd>
+    <dt>In this project</dt><dd><code>compare_commits</code> and <code>read_blob</code> in <code>github/client.py</code>.</dd>
+  </dl></details>
+  <details><summary>Set the limit while downloading</summary><dl>
+    <dt>Simple</dt><dd>Stop pouring when the glass is full; don't trust the label on the jug.</dd>
+    <dt>Deeper</dt><dd>Checking the size after a download is too late: it's already in memory. A declared size may be missing, or describe compressed data that expands enormously. So the decompressed bytes are counted as they arrive, and the connection is dropped at the limit.</dd>
+    <dt>In this project</dt><dd><code>_read_limited</code>, tested with an endless download and a compressed file 10,000 bytes long that travels as fewer than 100.</dd>
+  </dl></details>
+  <details><summary>"Not there" isn't always an error</summary><dl>
+    <dt>Simple</dt><dd>No letter in the mailbox isn't a postal failure.</dd>
+    <dt>Deeper</dt><dd>The caller decides what a 404 means. Most repositories have no settings file, so that 404 is a normal answer and stays out of the log. A 404 when comparing commits is a real problem. Watch for the opposite too: asking for a file but hitting a folder gives a successful answer that isn't the file.</dd>
+    <dt>In this project</dt><dd><code>read_file</code> and <code>read_blob</code> return <code>None</code>; <code>compare_commits</code> raises.</dd>
+  </dl></details>
+
+  <h3>Phase 4 · Task 2: what to review</h3>
+  <details><summary>Reading a diff</summary><dl>
+    <dt>Simple</dt><dd>A diff is an instruction sheet: go to line 10, keep this line, remove that one, add this one.</dd>
+    <dt>Deeper</dt><dd>Each block (hunk) starts with a header such as <code>@@ -10,3 +12,4 @@</code>: 3 old lines from line 10 become 4 new lines from line 12. A space marks a kept line, <code>-</code> a removed one, <code>+</code> an added one. Counting the kept and added lines gives each one's number in the new file. Those are the lines a finding may point to (ADR-0012).</dd>
+    <dt>In this project</dt><dd><code>parse_patch</code> in <code>scope/patch.py</code>; <code>eligible_lines</code> in <code>scope/files.py</code>.</dd>
+  </dl></details>
+  <details><summary>Trust the counts, not the look</summary><dl>
+    <dt>Simple</dt><dd>If a form says "3 pages follow", count three pages; don't stop at one that looks like a new form.</dd>
+    <dt>Deeper</dt><dd>A PR can add a line that looks like a diff header. Reading exactly as many lines as the header announced can't be fooled, and a patch that contradicts its own counts is rejected. Splitting text has a trap as well: Python's <code>splitlines()</code> also breaks on characters that Git doesn't treat as line ends, which would shift every later number.</dd>
+    <dt>In this project</dt><dd><code>_read_hunk</code>. Tests compare every line number with the real file text, for generated diffs and for this project's own history.</dd>
+  </dl></details>
+  <details><summary>Skip loudly</summary><dl>
+    <dt>Simple</dt><dd>A cleaner who skips a locked room leaves a note.</dd>
+    <dt>Deeper</dt><dd>Someone could hide bad code in a folder called <code>vendor/</code>. It may be skipped, but never silently. "Skipped on purpose" and "couldn't be reviewed" are also kept apart: only the second makes a review partial, so the word keeps its meaning.</dd>
+    <dt>In this project</dt><dd><code>SkipReason</code> and <code>ReviewScope.is_partial</code>.</dd>
+  </dl></details>
+
+  <h3>Phase 4 · Task 3: repository settings</h3>
+  <details><summary>Who wrote the rules?</summary><dl>
+    <dt>Simple</dt><dd>A student shouldn't be able to change the exam rules on their own answer sheet.</dd>
+    <dt>Deeper</dt><dd>A pull request could edit <code>.ai-review.yml</code> to switch off its own review. So the settings are read from the base commit, which that pull request can't change. One gap remains: the author chooses the base branch (see Known issues).</dd>
+    <dt>In this project</dt><dd><code>config/repository.py</code> only reads bytes it's given; Task 5 will fetch them from the base commit.</dd>
+  </dl></details>
+  <details><summary>A small file can be a bomb</summary><dl>
+    <dt>Simple</dt><dd>A tiny parcel can unfold into something that fills the room.</dd>
+    <dt>Deeper</dt><dd>YAML aliases let a few lines expand without limit, so aliases are refused, as are oversized files. Ignore patterns were a second bomb: Python's <code>full_match</code> tries every way to split the text between stars, and each extra star took about 10 times longer. Our matcher tracks all possible positions at once, so its work stays small.</dd>
+    <dt>In this project</dt><dd><code>_SafeLoader</code> and, for patterns, <code>_matches</code> in <code>scope/files.py</code>.</dd>
+  </dl></details>
+  <details><summary>Strict, but forgiving</summary><dl>
+    <dt>Simple</dt><dd>If a form is filled in wrongly, say what's wrong, and carry on with the standard options.</dd>
+    <dt>Deeper</dt><dd>Strict: a misspelled setting is an error, because ignoring it would hide the mistake. Forgiving: an error means default settings plus an explanation, never a crash. A safe loader prevents running code but can still raise unexpected errors: <code>version: !!bool maybe</code> gives a <code>KeyError</code>. Python also thinks <code>True == 1</code>, so the version needs a type check.</dd>
+    <dt>In this project</dt><dd><code>load_config</code> returns the settings, their source and the problem, if any (D25).</dd>
+  </dl></details>
+
+  <h3>Phase 4 · Task 4: what the reviewer sees</h3>
+  <details><summary>Tokens and a budget</summary><dl>
+    <dt>Simple</dt><dd>A model reads text in chunks called tokens, and each run can afford only so many (60,000, D25).</dd>
+    <dt>Deeper</dt><dd>The exact count depends on the provider's tokenizer, which arrives in Phase 5. Until then the estimate is cautious: 3 bytes per token, where code averages nearer 4. Guessing high wastes a little room; guessing low would make requests fail.</dd>
+    <dt>In this project</dt><dd><code>estimate_tokens</code> in <code>context/builder.py</code>.</dd>
+  </dl></details>
+  <details><summary>Coverage first, then depth</summary><dl>
+    <dt>Simple</dt><dd>When packing, take one of everything before taking spares.</dd>
+    <dt>Deeper</dt><dd>Filling the budget file by file lets the first big file use it all. Instead every file first gets its smallest view (each change with 3 lines around it). Then all files are widened together, one level at a time: 20 lines around each change, then the whole file if it has at most 400 lines. What still doesn't fit is listed by name.</dd>
+    <dt>In this project</dt><dd><code>build_context</code>; <code>DroppedFile</code> with <code>DropReason.OVER_BUDGET</code>.</dd>
+  </dl></details>
+  <details><summary>Hide secrets, keep line numbers</summary><dl>
+    <dt>Simple</dt><dd>Black out a password on a printout without cutting the line out.</dd>
+    <dt>Deeper</dt><dd>Findings point at line numbers, so redaction replaces text and never removes a line. It runs on the whole file, because a private key spans many lines and an excerpt can start in the middle of one. Removed lines are redacted too, since deleting a secret still shows it in the diff. Test secrets are built from pieces so secret scanners don't flag our own tests.</dd>
+    <dt>In this project</dt><dd><code>redact_lines</code> in <code>context/secrets.py</code>, which reuses the patterns in <code>log.py</code>.</dd>
+  </dl></details>
+  <details><summary>Check the data against itself</summary><dl>
+    <dt>Simple</dt><dd>If the map and the street signs disagree, stop and say so rather than guess.</dd>
+    <dt>Deeper</dt><dd>The file comes from its blob and the changed lines from the patch. Every changed or unchanged line in the patch must equal the same line of the file. If any differs, the file is dropped as "mismatch" instead of pointing a reviewer at the wrong code.</dd>
+    <dt>In this project</dt><dd><code>DropReason.MISMATCH</code>; <code>Hunk.start</code> was added so a removal with no surrounding lines still has a place.</dd>
+  </dl></details>
+  <details><summary>A regular expression can take minutes</summary><dl>
+    <dt>Simple</dt><dd>Searching a long text by restarting from every letter takes forever.</dd>
+    <dt>Deeper</dt><dd>The log redaction pattern for <code>user:password@</code> in URLs started with an unbounded <code>[a-z0-9+.-]*</code>. On a line like <code>a.a.a.a…</code> every starting letter scanned to the end, and one 240 KB line took 295 seconds. Bounding each repetition (<code>{0,31}</code>, <code>{1,256}</code>) brought it to 0.4 s. A PR controls its code, so any pattern run on it needs a time test.</dd>
+    <dt>In this project</dt><dd><code>_URL_CREDENTIALS</code> in <code>log.py</code>; the "quick" tests in <code>test_context_secrets.py</code> and <code>test_log.py</code>.</dd>
+  </dl></details>
+
+  <h3>Phase 4 · Task 5: connecting it all</h3>
+  <details><summary>Save the decision, refetch the data</summary><dl>
+    <dt>Simple</dt><dd>If you lose your photocopies, copy the book again; don't store every copy forever.</dd>
+    <dt>Deeper</dt><dd>Stages pass code to each other, but customer code must not reach our database. It lives in memory for one execution, and the database keeps only counts. After a crash the next worker works everything out again. Commits never change, so the answer is the same. The price is a few repeated downloads.</dd>
+    <dt>In this project</dt><dd><code>Preparation</code> in <code>runs/preparation.py</code>. The worker calls <code>new_stages()</code> for every execution, so two threads can't mix up two customers' code.</dd>
+  </dl></details>
+  <details><summary>A file name is untrusted input</summary><dl>
+    <dt>Simple</dt><dd>Anyone can write anything on a name badge.</dd>
+    <dt>Deeper</dt><dd>A PR can add a file whose name is a Markdown image, a mention, or contains invisible characters that reverse text, and our bot would post it under its own name. Nothing is interpreted inside a Markdown code span. The span ends at a run of backticks as long as the opening one, so the fence is always longer than any run in the name.</dd>
+    <dt>In this project</dt><dd><code>code_span</code> in <code>runs/report.py</code>. Names are shortened and lists cut, so the text also stays under GitHub's size limit.</dd>
+  </dl></details>
+  <details><summary>Say which rules applied</summary><dl>
+    <dt>Simple</dt><dd>A referee says which rulebook is in use.</dd>
+    <dt>Deeper</dt><dd>Ignoring a PR's own settings change is safe but looks like a bug to its author. So the check names the commit the settings came from, and says that the change applies after merging. A security rule people understand is one they don't try to work around.</dd>
+    <dt>In this project</dt><dd><code>describe</code> in <code>runs/report.py</code>; <code>PreparedReview.changes_settings</code>.</dd>
+  </dl></details>
 </section>
 
 <section id="files">
@@ -1615,6 +1750,9 @@ tests/                  unit/, integration/, evals/</pre>
       <tr><td>Check runs accept at most 50 annotations per request (more are appended via updates); <code>summary</code> and <code>text</code> are capped at 65,535 characters</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/checks/runs">REST: check runs</a></td></tr>
       <tr><td>GitHub does not redeliver failed webhook deliveries automatically</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries">Handling failed deliveries</a></td></tr>
       <tr><td>Receivers must return 2xx within 10 seconds, or the delivery is recorded as failed</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks">Webhook best practices</a></td></tr>
+      <tr><td>Comparing two commits lists at most 300 changed files, on the first page only</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/commits/commits#compare-two-commits">REST: compare commits</a> (2026-12-11)</td></tr>
+      <tr><td>Blobs can be read raw by content ID, up to 100 MB</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/git/blobs">REST: Git blobs</a> (2026-12-11)</td></tr>
+      <tr><td>The contents API follows symlinks to normal files in the repository</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/repos/contents">REST: repository contents</a> (2026-12-11)</td></tr>
       <tr><td>Installation access tokens expire one hour after creation</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/rest/apps/apps">REST: GitHub Apps</a></td></tr>
       <tr><td>The check runs and check suites API is only available to GitHub Apps</td><td><span class="badge s-verified">Confirmed</span></td><td><a href="https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/deciding-when-to-build-a-github-app">Deciding when to build a GitHub App</a></td></tr>
       <tr><td>Approvals from a GitHub App count toward required approving reviews</td><td><span class="badge s-discuss">Unresolved</span></td><td>Community sources conflict. Test with the dev App before Phase 11.</td></tr>
@@ -1653,6 +1791,15 @@ tests/                  unit/, integration/, evals/</pre>
         </ul>
         Only <code>github/client.py</code> imports httpx. The first run had 1 lint finding (a test-helper docstring).</td></tr>
       <tr><td class="n">2026-12-04</td><td>Phase 2 · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 160 passed, 39 integration, rerun with Docker running.</td></tr>
+      <tr><td class="n">2026-12-12</td><td>Phase 4 · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 634 passed (25 new), with GitHub simulated. Covers: a queued run ends in a check listing files and reasons; a PR can't change its own settings; reviews switched off; invalid settings; a resumed run gives the same result; no code or file names in stored summaries; hostile file names; each execution has its own workspace. The Docker image builds and loads the worker.</td></tr>
+      <tr><td class="n">2026-12-12</td><td>Phase 4 · Task 5</td><td class="mono">Live demo on a real PR</td><td><span class="badge s-verified">Pass</span> Run 6 on <code>azeez148/career-intelligence-platform</code> PR #4 finished in 4.8 s with a neutral check: "1 file ready, 3 left out". The PR tried to switch off its own review and was still reviewed under the base commit's settings, and the check says so. The base's <code>ignore</code> applied, the strange file name was shown literally, and the line with an invented password was counted as hidden. Read back from GitHub's API; the stored stage summaries contain only counts, fixed words and the check's ID.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 · Task 4</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 609 passed (46 new). Covers: whole files and excerpts, removed lines in place (also with no surrounding lines), coverage before depth, the budget never exceeded, every drop reason, secrets (also multi-line keys and removed lines) hidden without moving lines, Windows line ends, a byte order mark, identical output for shuffled input, and long hostile lines.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 · Task 3</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 563 passed (63 new). Covers: valid, missing and wrong settings; hostile YAML; aliases; size limits; and ignore patterns designed to hang a worker.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 · Task 2</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 500 passed (117 new). Covers: several hunks, disguised headers, missing final newlines, unusual characters, 50 generated diffs, rejected patches, every skip reason, ignore patterns, limits and stable order.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 · Task 2</td><td class="mono">Parser against real patches from GitHub</td><td><span class="badge s-verified">Pass</span> All 5,609 line numbers in 51 patches from this project's own history match the text in Git.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 · Task 1</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 383 passed (14 new), with GitHub simulated. Covers: size limits at the exact byte, endless and compressed downloads, broken downloads retried, missing files, folders, the 300-file limit.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 · Task 1</td><td class="mono">Probe of GitHub's real responses (public API, by hand)</td><td><span class="badge s-verified">Pass</span> On this repository: a comparison's blob ID equals Git's own, the raw download is identical byte for byte, and a folder requested as a raw file returns a JSON listing with status 200.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 3b</td><td class="mono">GitHub Actions on PR #4 and develop</td><td><span class="badge s-verified">Pass</span> Both jobs green on the PR and on <code>develop</code> after the merge, read from the GitHub API.</td></tr>
       <tr><td class="n">2026-12-11</td><td>Phase 3b · Task 5</td><td class="mono">Live demo on career-intelligence-platform, PRs #1–#3</td><td><span class="badge s-verified">Pass</span> Read from GitHub's public API and our database. Open: in progress, then neutral (runs 1, 2). Close during a run: cancelled (run 3). Reopen: a new check on the same commit (run 4). Push during a run: run 4's check cancelled, run 5 neutral on the new commit. One check per run, all closed. The database outage was not part of the live demo; the drill below covers it.</td></tr>
       <tr><td class="n">2026-12-11</td><td>Phase 3b · Task 5</td><td class="mono">Prefetch drill on a temporary Compose stack</td><td><span class="badge s-verified">Pass</span> During a 15 s job, a close request waited 11 s with prefetch 1 and was handled at once with prefetch 2.</td></tr>
       <tr><td class="n">2026-12-11</td><td>Phase 3b · Task 5</td><td class="mono">uv run pytest (full) · ruff · format · mypy · lock</td><td><span class="badge s-verified">Pass</span> 369 passed (3 new): an unreachable database gives 503 and one short log line, at any point in the request; a programming error stays a 500. The live demo has not run yet.</td></tr>
@@ -1727,14 +1874,16 @@ tests/                  unit/, integration/, evals/</pre>
     <li><strong>A superseded run finishes its current stage before stopping:</strong> its result is discarded, but the work is done. This matters once stages make paid AI calls (Phase 5). <span class="badge s-proposed">Revisit in Phase 5</span></li>
     <li><strong>Published outbox rows are never deleted yet:</strong> they're small and the partial index keeps the relay fast. Add pruning with the other retention jobs. <span class="badge s-proposed">Planned in Phase 10</span></li>
     <li><strong>Changing a PR's target branch doesn't start a new run:</strong> runs are matched by head commit only, so a retargeted PR keeps its old result. The base-branch gap is scheduled for Phase 6. <span class="badge s-proposed">Planned in Phase 6</span></li>
-    <li><strong>Uninstalling the App or removing a repository doesn't cancel active runs:</strong> fixed in Phase 3b Task 4 (uncommitted); suspending the App cancels them too. <span class="badge s-verified">Fixed</span></li>
+    <li><strong>A comparison above 20 MB fails the run:</strong> the client refuses the answer, the run fails after three attempts, and the check says the review could not finish. Honest, but the retries are pointless and the reason isn't shown. <span class="badge s-deferred">Accepted for now</span></li>
+    <li><strong>The base branch can switch off review:</strong> settings come from the PR's base commit, and the author picks the base. A PR opened against a branch with <code>enabled: false</code> and then retargeted to <code>main</code> keeps its old "skipped" result, because retargeting doesn't start a new run (above). Harmless while the check is neutral; it must be closed before the check can block merges (Phase 11). <span class="badge s-proposed">Planned in Phase 6</span></li>
+    <li><strong>Uninstalling the App or removing a repository doesn't cancel active runs:</strong> fixed in Phase 3b Task 4; suspending the App cancels them too. <span class="badge s-verified">Fixed</span></li>
     <li><strong><code>alembic check</code> doesn't compare CHECK constraints:</strong> a test now compares every constraint and index between the migrated database and the models. State changes still need a migration, but forgetting one fails CI. <span class="badge s-verified">Fixed 2026-12-08</span></li>
     <li><strong>The append-only trigger doesn't cover <code>TRUNCATE</code>:</strong> row triggers don't fire on it (test cleanup relies on this). A retention job must be designed with it in mind; production INSERT/SELECT-only permissions (ADR-0015) close the gap. <span class="badge s-proposed">Accepted for now</span></li>
-    <li><strong>Webhook endpoint returned 500 when the database was down:</strong> fixed in Phase 3b Task 5 (uncommitted): 503 with one log line. If the database is lost after a delivery was stored but before it was processed, a redelivery counts as a duplicate; the Phase 6 replay sweep will pick those up. <span class="badge s-verified">Fixed</span></li>
+    <li><strong>Webhook endpoint returned 500 when the database was down:</strong> fixed in Phase 3b Task 5: 503 with one log line. If the database is lost after a delivery was stored but before it was processed, a redelivery counts as a duplicate; the Phase 6 replay sweep will pick those up. <span class="badge s-verified">Fixed</span></li>
     <li><strong>Dev App installed on a real private repository</strong> (<code>ssms-backend-fastapi</code>): today only PR metadata passes through the smee relay. Before Phase 4 reads code, consider a throwaway test repository, as the runbook advises. <span class="badge s-discuss">Owner decision</span></li>
     <li><strong>Long reviews can delay closing checks:</strong> the worker has two threads, so two long reviews at once make other messages wait. Harmless while stages are placeholders; decide on a separate queue in Phase 5. <span class="badge s-proposed">Phase 5</span></li>
     <li><strong>A check can still stay "in progress" in rare cases:</strong> we no longer have access, or the repository was taken off the allowlist (we never write outside it); or a worker dies in the moment between creating a check and saving its ID while its run is being ended. GitHub marks such checks stale after 14 days. <span class="badge s-proposed">Accepted</span></li>
-    <li><strong>No retries on GitHub API calls:</strong> fixed in Phase 3b Task 2 (uncommitted). Temporary failures are retried up to 3 attempts, respecting GitHub's requested wait. <span class="badge s-verified">Fixed</span></li>
+    <li><strong>No retries on GitHub API calls:</strong> fixed in Phase 3b Task 2. Temporary failures are retried up to 3 attempts, respecting GitHub's requested wait. <span class="badge s-verified">Fixed</span></li>
     <li><strong>Docker Desktop stops between sessions:</strong> integration tests then error at setup. Suggest enabling "Start Docker Desktop when you sign in" in Docker Desktop's settings. <span class="badge s-proposed">Owner setting</span></li>
     <li><strong>Unexpected processing errors are logged by type only:</strong> no message or traceback, because database error messages can contain SQL parameter values from the payload. Safer, but harder to debug; revisit by logging redacted tracebacks if needed. <span class="badge s-proposed">Accepted</span></li>
     <li><strong>Redaction coverage:</strong> strings, mappings and lists are scanned. Whole objects logged as values are rendered through their repr and are not scanned. Rule: log IDs and plain fields, never objects. <span class="badge s-proposed">Accepted limitation</span></li>
@@ -1770,6 +1919,13 @@ tests/                  unit/, integration/, evals/</pre>
   <div class="tablewrap"><table>
     <thead><tr><th>Date</th><th>Change</th></tr></thead>
     <tbody>
+      <tr><td class="n">2026-12-12</td><td><strong>Phase 4 live demo passed</strong> on a real PR (run 6). All five tasks are done locally; next: commit, PR to <code>develop</code> and a green CI run. Setup lesson: Windows can reserve ports from 49152 upwards, so the example Postgres port changed from 55432 to 15432, with two new troubleshooting entries.</td></tr>
+      <tr><td class="n">2026-12-12</td><td>Phase 4 Task 5 written: the first three review stages are real, and the check shows settings, scope and what is left out. New: <code>runs/target.py</code>, <code>runs/preparation.py</code>, <code>runs/report.py</code> and a demo runbook. 634 tests pass; the live demo is pending. 3 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 Task 4 done locally: the review context (<code>context/secrets.py</code>, <code>context/builder.py</code>). Found and fixed: the log redaction pattern for URL credentials could take minutes on one long line. <code>Hunk</code> now records its start line. 609 tests pass. 5 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 Task 3 done locally: repository settings (<code>config/repository.py</code>, PyYAML). Found and fixed: an ignore pattern that could hang a worker (Task 2 code), and YAML values that could crash a run. New known issue: switching off review through the base branch. 563 tests pass. 3 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 Task 2 done locally: patch parsing and file selection (<code>scope/</code>). The change data types moved to <code>github/changes.py</code>, so review logic cannot call GitHub. 500 tests pass. 3 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-11</td><td>Phase 4 approved (D24, D25). Task 1 done locally on <code>feature/phase-4-review-context</code>: comparing commits and reading files, with size limits on every answer. 383 tests pass. 3 learning notes. Uncommitted.</td></tr>
+      <tr><td class="n">2026-12-11</td><td><strong>Phase 3 complete:</strong> 3b merged in PR #4 with green CI. Phase 4 plan added, waiting for approval.</td></tr>
       <tr><td class="n">2026-12-11</td><td><strong>Phase 3b live demo passed:</strong> the first real <code>ai-review</code> checks, on three pull requests in <code>career-intelligence-platform</code>. The demo exposed a worker that used only one of its two threads; fixed by setting the prefetch to 2. 1 learning note. Merge pending.</td></tr>
       <tr><td class="n">2026-12-11</td><td>Phase 3b Task 5: 503 instead of 500 when the database is down, the demo runbook and a slow demo worker. 369 tests pass. 2 learning notes. Tasks 1–4 committed by the owner. The live demo is still to run.</td></tr>
       <tr><td class="n">2026-12-08</td><td>Phase 3b Task 4 done locally: runs that end without a result get their check closed through the outbox, and losing access (uninstall, suspension, repository removal) cancels active runs. 366 tests pass. 3 learning notes. Uncommitted.</td></tr>
