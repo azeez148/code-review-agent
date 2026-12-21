@@ -151,10 +151,19 @@ class _PullRequestHead(_Response):
     sha: str
 
 
+class _PullRequestRepository(_Response):
+    private: bool = True
+
+
+class _PullRequestBase(_Response):
+    repo: _PullRequestRepository = _PullRequestRepository()
+
+
 class _PullRequestItem(_Response):
     state: str
     updated_at: datetime
     head: _PullRequestHead
+    base: _PullRequestBase = _PullRequestBase()
 
 
 class _ComparedFile(_Response):
@@ -179,11 +188,15 @@ class CheckOutput:
 
 @dataclass(frozen=True, slots=True)
 class PullRequestState:
-    """A pull request as GitHub sees it right now, not as our database remembers it."""
+    """A pull request as GitHub sees it right now, not as our database remembers it.
+
+    ``is_private`` is about the repository it belongs to, and true if GitHub does not say.
+    """
 
     head_sha: str
     is_open: bool
     updated_at: datetime
+    is_private: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -464,7 +477,7 @@ class GitHubAppClient:
     def get_pull_request_state(
         self, installation_id: int, repository: str, number: int
     ) -> PullRequestState:
-        """Read a PR's current head commit, whether it is open, and when it last changed."""
+        """Read a PR's current head commit and state, and whether its repository is private."""
         response = self._request(
             "GET", f"/repos/{repository}/pulls/{number}", self._installation_auth(installation_id)
         )
@@ -473,6 +486,7 @@ class GitHubAppClient:
             head_sha=parsed.head.sha,
             is_open=parsed.state == "open",
             updated_at=parsed.updated_at,
+            is_private=parsed.base.repo.private,
         )
 
     def compare_commits(

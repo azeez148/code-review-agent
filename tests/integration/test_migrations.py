@@ -1,5 +1,7 @@
 """Integration tests: the Alembic history applies, reverts, and matches the models."""
 
+from collections.abc import Callable
+
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -62,3 +64,25 @@ def test_migrated_constraints_and_indexes_match_the_models(migrated_engine: Engi
         assert _schema_rules(migrated_engine) == _schema_rules(models_engine)
     finally:
         models_engine.dispose()
+
+
+def test_old_runs_no_longer_claim_to_have_passed(
+    alembic_cfg: Config, migrated_engine: Engine, run_id: int
+) -> None:
+    def outcome_after(direction: Callable[[Config, str], None], revision: str) -> tuple[str, bool]:
+        direction(alembic_cfg, revision)
+        with migrated_engine.connect() as conn:
+            row = conn.execute(text("SELECT outcome, partial FROM review_runs")).one()
+            return row.outcome, row.partial
+
+    with migrated_engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE review_runs SET status = 'completed', outcome = 'reviewed', "
+                "finished_at = now() WHERE id = :id"
+            ),
+            {"id": run_id},
+        )
+
+    assert outcome_after(command.downgrade, "0005") == ("passed", True)
+    assert outcome_after(command.upgrade, "head") == ("not_reviewed", True)

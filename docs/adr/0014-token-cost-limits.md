@@ -1,6 +1,6 @@
 # ADR-0014: Nested token and cost budgets
 
-- **Status:** Proposed
+- **Status:** Approved (owner, 2026-12-12)
 - **Date:** 2026-11-26
 
 ## Context

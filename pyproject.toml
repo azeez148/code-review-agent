@@ -6,9 +6,11 @@ readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "anthropic>=2.20.0",
     "cryptography>=50.0.2",
     "dramatiq[rabbitmq]>=2.2.1",
     "fastapi>=0.165.0",
+    "google-genai>=3.9.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",

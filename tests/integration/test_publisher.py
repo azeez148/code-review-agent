@@ -8,7 +8,6 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from pydantic import SecretStr
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -88,12 +87,6 @@ class FakeGitHub:
 def github() -> Iterator[FakeGitHub]:
     with respx.mock(base_url=API_BASE_URL, assert_all_called=False) as router:
         yield FakeGitHub(router)
-
-
-@pytest.fixture
-def client(rsa_private_key_pem: str) -> Iterator[GitHubAppClient]:
-    with GitHubAppClient(issuer="4242", private_key_pem=SecretStr(rsa_private_key_pem)) as client:
-        yield client
 
 
 @pytest.fixture

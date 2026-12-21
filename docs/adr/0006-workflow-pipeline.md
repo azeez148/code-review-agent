@@ -7,7 +7,7 @@
 A review is a fixed, mostly linear list of stages, some of them optional. It needs crash recovery, cancellation and supersession. It does not need dynamic branching.
 
 ## Decision
-A run state machine (`queued`, `running`, `completed`, `failed`, `cancelled`, `superseded`) with an outcome (passed, changes_requested, blocked) and a `partial` flag.
+A run state machine (`queued`, `running`, `completed`, `failed`, `cancelled`, `superseded`) with an outcome and a `partial` flag. The outcome says whether the code was `reviewed` or `not_reviewed` (Phase 5a); the verdicts `passed`, `changes_requested` and `blocked` are reserved for the policy stage (Phase 11).
 - Each stage is idempotent and checkpointed in `review_stages`.
 - On resume, stages that already succeeded are skipped.
 - Workers check cancellation and supersession at every stage boundary.

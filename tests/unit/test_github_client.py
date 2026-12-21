@@ -486,15 +486,32 @@ def test_completing_a_check_sends_the_result_and_is_retried(
 
 
 @pytest.mark.parametrize(("state", "is_open"), [("open", True), ("closed", False)])
+@pytest.mark.parametrize(
+    ("repository", "is_private"),
+    [
+        ({"base": {"repo": {"private": False}}}, False),
+        ({"base": {"repo": {"private": True}}}, True),
+        ({"base": {"repo": {}}}, True),  # not knowing must never count as public
+        ({}, True),
+        # The fork that the code comes from says nothing about the repository.
+        ({"head": {"sha": SHA, "repo": {"private": False}}}, True),
+    ],
+)
 def test_pull_request_state_is_read_from_github(
-    client: GitHubAppClient, github: respx.MockRouter, state: str, is_open: bool
+    client: GitHubAppClient,
+    github: respx.MockRouter,
+    state: str,
+    is_open: bool,
+    repository: dict[str, object],
+    is_private: bool,
 ) -> None:
     token_route(github)
-    github.get(f"/repos/{REPO}/pulls/5").respond(
-        200, json={"state": state, "head": {"sha": SHA}, "updated_at": "2026-12-03T12:00:00Z"}
-    )
+    pr = {"state": state, "head": {"sha": SHA}, "updated_at": "2026-12-03T12:00:00Z"}
+    github.get(f"/repos/{REPO}/pulls/5").respond(200, json=pr | repository)
 
-    assert client.get_pull_request_state(98765, REPO, 5) == PullRequestState(SHA, is_open, NOW)
+    assert client.get_pull_request_state(98765, REPO, 5) == PullRequestState(
+        SHA, is_open, NOW, is_private
+    )
 
 
 # --- reading code -------------------------------------------------------------

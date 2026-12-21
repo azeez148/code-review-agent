@@ -19,6 +19,7 @@ Boundaries:
     state. No transaction is open during a GitHub call.
 """
 
+from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any, Final
 
@@ -57,6 +58,17 @@ class OutdatedReadError(Exception):
     """GitHub described the PR as it was before an event we already know about."""
 
 
+@dataclass(frozen=True, slots=True)
+class WantedRun:
+    """A run whose result is of use, and what GitHub just said about its repository.
+
+    Our database also knows ``is_private``, but only from the last webhook.
+    """
+
+    target: RunTarget
+    is_private: bool
+
+
 def _external_id(run_id: int) -> str:
     return f"run-{run_id}"
 
@@ -83,18 +95,21 @@ class CheckPublisher:
         """
         return {"check_run_id": self._ensure_check(self._targets.load_allowed(run_id))}
 
-    def publish_result(self, run_id: int, output: CheckOutput) -> dict[str, Any]:
-        """Stage: complete the check, if the PR still has this commit and is open.
+    def confirm_wanted(self, run_id: int) -> WantedRun:
+        """Return the run if its result would still be of use.
 
-        GitHub is asked, not our database: the webhook about a new push may be late or
+        Asks GitHub as well as our database: the webhook about a new push may be late or
         lost.
 
         Raises:
-            StopRunError: if the PR moved on or the repository is no longer on the
-                allowlist. Ending the run then also asks for its check to be closed.
+            StopRunError: if the run ended, the PR moved on, or the repository is no longer
+                on the allowlist. Ending the run then also asks for its check to be closed.
             OutdatedReadError: if GitHub's answer is older than what we know; retry.
         """
         target = self._targets.load_allowed(run_id)
+        if target.status not in ACTIVE_RUN_STATUSES:
+            # The pipeline will notice that too, and leave the run as it is.
+            raise StopRunError(RunStatus.CANCELLED, "run_already_ended")
         pr = self._github.get_pull_request_state(
             target.installation_id, target.repository, target.pr_number
         )
@@ -105,13 +120,22 @@ class CheckPublisher:
             raise StopRunError(RunStatus.CANCELLED, "pull_request_closed")
         if pr.head_sha != target.head_sha:
             raise StopRunError(RunStatus.SUPERSEDED, "new_head_commit")
+        return WantedRun(target, is_private=pr.is_private)
 
+    def publish_result(self, run_id: int, output: CheckOutput) -> dict[str, Any]:
+        """Stage: complete the check, if the result is still wanted.
+
+        Raises:
+            StopRunError, OutdatedReadError: see ``confirm_wanted``.
+        """
+        target = self.confirm_wanted(run_id).target
         check_run_id = self._ensure_check(target)
         self._github.complete_check_run(
             target.installation_id,
             target.repository,
             check_run_id,
-            conclusion="neutral",  # never "success": nothing was reviewed (D23)
+            # Never "success", also without findings: no policy decided that (D23).
+            conclusion="neutral",
             output=output,
         )
         return {"check_run_id": check_run_id, "conclusion": "neutral"}

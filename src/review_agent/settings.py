@@ -20,6 +20,7 @@ Boundaries:
 """
 
 import re
+from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -28,7 +29,7 @@ from typing import Annotated, Literal, Self
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -138,6 +139,30 @@ class Settings(BaseSettings):
         description="Path to the PEM file; preferred on servers (file mount or Docker secret).",
     )
 
+    # AI review is off without a key. The names are deliberately not ANTHROPIC_API_KEY and
+    # GEMINI_API_KEY: a key that a developer's shell holds for another tool must not switch
+    # on paid calls here. The model decides which key is used, never the other way round.
+    ai_review_anthropic_api_key: SecretStr | None = None
+    ai_review_gemini_api_key: SecretStr | None = None
+    ai_review_model: str = Field(
+        default="claude-opus-5-5",
+        description="A selectable model from llm/registry.py; checked when the worker starts.",
+    )
+    ai_review_effort: Literal["low", "medium", "high"] = Field(
+        default="medium",
+        description="How much the model may think: more finds more, costs more, takes longer.",
+    )
+
+    # Our own limits in US dollars (D28). Set one at the provider too: ours can't protect
+    # against a bug in our own accounting.
+    ai_review_run_limit_usd: Decimal = Field(default=Decimal("1.50"), gt=0, le=1000)
+    ai_review_month_limit_usd: Decimal = Field(
+        default=Decimal(20),
+        gt=0,
+        le=1000,
+        description="For all repositories together, per calendar month (UTC).",
+    )
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _uppercase_log_level(cls, value: object) -> object:
@@ -184,6 +209,22 @@ class Settings(BaseSettings):
         """Reject non-AMQP URLs at startup; the message omits the value (credentials)."""
         if value is not None and not value.get_secret_value().startswith(("amqp://", "amqps://")):
             msg = "RABBITMQ_URL must start with amqp:// or amqps://"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("ai_review_anthropic_api_key", "ai_review_gemini_api_key", mode="after")
+    @classmethod
+    def _check_ai_key(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
+        """Treat an empty value as "off", and reject a key that was pasted incorrectly.
+
+        The message omits the value.
+        """
+        if value is None or not value.get_secret_value():
+            return None
+        key = value.get_secret_value()
+        if not (key.isascii() and key.isprintable()) or " " in key:
+            name = str(info.field_name).upper()
+            msg = f"{name} must not contain spaces or special characters"
             raise ValueError(msg)
         return value
 

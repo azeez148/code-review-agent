@@ -25,6 +25,7 @@ def one(line: str) -> str:
         "github" + "_pat_" + "B2" * 15,
         "sk" + "-ant-" + "c3" * 15,
         "AIza" + "d" * 35,
+        "AQ" + "." + "d4" * 24,
         "AKIA" + "ABCDEFGH" * 2,
         "xox" + "b-" + "1234-5678-abcdef",
         "sk" + "_live_" + "e" * 24,
@@ -109,8 +110,8 @@ def test_line_count_never_changes() -> None:
     ],
 )
 def test_long_lines_are_quick(line: str) -> None:
-    started = time.perf_counter()
+    started = time.thread_time()
 
     one(line)
 
-    assert time.perf_counter() - started < 1
+    assert time.thread_time() - started < 1

@@ -16,6 +16,12 @@ _ENV_VARS = (
     "GITHUB_WEBHOOK_SECRET",
     "GITHUB_APP_PRIVATE_KEY",
     "GITHUB_APP_PRIVATE_KEY_FILE",
+    "AI_REVIEW_ANTHROPIC_API_KEY",
+    "AI_REVIEW_GEMINI_API_KEY",
+    "AI_REVIEW_MODEL",
+    "AI_REVIEW_EFFORT",
+    "AI_REVIEW_RUN_LIMIT_USD",
+    "AI_REVIEW_MONTH_LIMIT_USD",
 )
 
 
@@ -119,3 +125,45 @@ def test_repository_allowlist_is_read_as_a_comma_separated_list(
 def test_malformed_repository_names_are_rejected(value: str) -> None:
     with pytest.raises(ValidationError, match="comma-separated list of owner/name"):
         make_settings(review_repositories=value)
+
+
+def test_ai_review_is_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.setenv(name, "a-key-meant-for-another-tool")
+
+    settings = make_settings()
+
+    assert settings.ai_review_anthropic_api_key is None
+    assert settings.ai_review_gemini_api_key is None
+
+
+AI_KEYS = pytest.mark.parametrize(
+    "name", ["ai_review_anthropic_api_key", "ai_review_gemini_api_key"]
+)
+
+
+@AI_KEYS
+def test_an_empty_ai_key_means_off(name: str) -> None:
+    assert getattr(make_settings(**{name: ""}), name) is None
+
+
+@AI_KEYS
+@pytest.mark.parametrize("key", ["sk-ant-hunter2 ", "sk-ant-\nhunter2", "sk-ant-hunter2\u00e9"])
+def test_a_badly_pasted_ai_key_is_rejected_without_echoing_it(name: str, key: str) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        make_settings(**{name: key})
+
+    assert f"{name.upper()} must not contain" in str(excinfo.value)
+    assert "hunter2" not in str(excinfo.value)
+
+
+def test_ai_effort_is_limited_to_known_levels() -> None:
+    with pytest.raises(ValidationError):
+        make_settings(ai_review_effort="max")
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "NaN", "Infinity", "lots", "5000"])
+@pytest.mark.parametrize("name", ["ai_review_run_limit_usd", "ai_review_month_limit_usd"])
+def test_a_spending_limit_must_be_a_sensible_amount(name: str, value: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(**{name: value})

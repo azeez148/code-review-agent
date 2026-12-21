@@ -127,10 +127,10 @@ def test_ignore_patterns(path: str, pattern: str, ignored: bool) -> None:
     ],
 )
 def test_no_pattern_can_keep_a_worker_busy(path: str, pattern: str) -> None:
-    started = time.perf_counter()
+    started = time.thread_time()
 
     assert is_ignored(path, [pattern]) is False
-    assert time.perf_counter() - started < 1
+    assert time.thread_time() - started < 1
 
 
 def test_files_beyond_the_limit_are_listed_in_a_stable_order() -> None:

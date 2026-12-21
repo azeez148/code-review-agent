@@ -5,7 +5,7 @@ Responsibility:
     Alembic migration refer to.
 
 Owns:
-    ``Base`` and ``NAMING_CONVENTION``.
+    ``Base``, the shared column mixins, ``NAMING_CONVENTION`` and ``sql_in``.
 
 Does not own:
     Any table definition. Models live in the domain module that owns them.
@@ -15,6 +15,7 @@ Boundaries:
     database, so every model module must be imported before autogenerate runs.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Final
 
@@ -30,6 +31,16 @@ NAMING_CONVENTION: Final[dict[str, str]] = {
     "fk": "fk_%(table_name)s_%(column_0_N_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 }
+
+
+def sql_in(column: str, values: Iterable[str]) -> str:
+    """Render ``column IN ('a', 'b')`` from enum members (sorted for stable DDL).
+
+    Values come only from our own enums and constants, never from input, so building
+    the SQL text here is safe.
+    """
+    rendered = ", ".join(f"'{value}'" for value in sorted(values))
+    return f"{column} IN ({rendered})"
 
 
 class Base(DeclarativeBase):

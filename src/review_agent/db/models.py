@@ -17,7 +17,8 @@ Boundaries:
 
 from review_agent.audit import models as audit_models
 from review_agent.github import models as github_models
+from review_agent.review import models as review_models
 from review_agent.runs import models as run_models
 from review_agent.webhooks import models as webhook_models
 
-__all__ = ["audit_models", "github_models", "run_models", "webhook_models"]
+__all__ = ["audit_models", "github_models", "review_models", "run_models", "webhook_models"]
