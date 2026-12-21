@@ -51,6 +51,7 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),  # GitHub fine-grained PATs
     re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),  # Anthropic (sk-ant-...) and OpenAI keys
     re.compile(r"\bAIza[0-9A-Za-z_\-]{35}"),  # Google API keys
+    re.compile(r"\bAQ\.[0-9A-Za-z_\-]{20,}"),  # Google API keys made since May 2026
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/\-]+=*"),
 )
 # user:password@ inside any URL. Every repetition is bounded: with "*", a long dotted
@@ -181,8 +182,19 @@ def configure_logging(settings: Settings) -> None:
     # Some libraries log sensitive detail below WARNING, so they stay at WARNING
     # regardless of the global level (enable one deliberately and locally to debug):
     # - sqlalchemy.engine prints SQL with bound parameter values (code, tokens);
-    # - httpx/httpcore print full request URLs, including query strings.
-    for noisy in ("sqlalchemy.engine", "httpx", "httpcore"):
+    # - httpx/httpcore print full request URLs, including query strings;
+    # - anthropic and google.genai print whole requests: the prompt, with the code under
+    #   review. The second one also prints the key.
+    for noisy in (
+        "sqlalchemy.engine",
+        "httpx",
+        "httpcore",
+        "httpx2",
+        "httpcore2",
+        "anthropic",
+        "google",
+        "google_genai",
+    ):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
     # pika logs several tracebacks per failed connection attempt; the relay already

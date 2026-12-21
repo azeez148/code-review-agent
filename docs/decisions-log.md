@@ -30,3 +30,12 @@ Owner decisions on open questions. Each entry links to its ADR. "Open" means no 
 | D23 | Placeholder check result | Neutral, not success | **Neutral** | 2026-12-08 | 0017 |
 | D24 | Phase 4 plan | Five tasks (see the project record) | **Approved** | 2026-12-11 | 0011, 0012 |
 | D25 | Phase 4 defaults | Invalid `.ai-review.yml`: use the defaults and say so in the check. Limits per run: 50 files, 256 KB per file, about 60,000 tokens | **Approved as recommended** | 2026-12-11 | 0014, 0016 |
+| D26 | Split Phase 5; plan for 5a | 5a first AI review in the check only, 5b quality measurement and inline comments. Five tasks for 5a (see the project record) | **Approved** | 2026-12-12 | 0009, 0012, 0014 |
+| D27 | Review model | Claude Opus 5.5 at medium effort; compare with Sonnet 5.5 in 5b | **Approved as recommended** | 2026-12-12 | 0009 |
+| D28 | AI limits | $1.50 per run, $20 per month; at most 10 findings in the check, none with low confidence | **Approved as recommended** | 2026-12-12 | 0014 |
+| D29 | Code to Anthropic, findings shown publicly | Only for `azeez148/career-intelligence-platform`; private repositories wait for D6 | **Approved as recommended** | 2026-12-12 | 0016 |
+| D30 | Refused requests | Let Anthropic retry on another Claude model; the extra cost counts towards the limits | **Approved as recommended** | 2026-12-12 | 0009, 0014 |
+| D31 | A native Gemini adapter before the 5a demo, to test for free | Yes, as tasks G1 and G2 | **Approved as recommended** | 2026-12-12 | 0009 |
+| D32 | Send code to Google's free tier, which may use it to improve products and let people read it | Only public repositories, enforced in code; for now only `azeez148/career-intelligence-platform` | **Approved as recommended** | 2026-12-12 | 0016 |
+| D33 | Gemini model | `gemini-4-hydrogen` at medium effort, counted at paid prices even when free | **Approved as recommended** | 2026-12-12 | 0009, 0014 |
+| D34 | OpenRouter, which reaches many models with one key | The first adapter in 5b, for comparing models. Pin each model to one named company; public repositories only. Decide then if a separate OpenAI adapter is still needed | **Approved as recommended** | 2026-12-12 | 0009, 0016 |

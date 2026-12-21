@@ -5,9 +5,13 @@
 # Values come from .env. The private key stays outside the repository and the image:
 # it is mounted as a read-only secret file. Without this file the stack runs without
 # GitHub, as CI does, and runs complete without a check.
+#
+# With an AI_REVIEW_..._API_KEY in .env, the worker also sends code of the repositories in
+# REVIEW_REPOSITORIES to the company that runs AI_REVIEW_MODEL (see .env.example). Without
+# a key, checks only show what a review would cover.
 
 x-github: &github
-  environment:
+  environment: &github-env
     GITHUB_APP_ID: ${GITHUB_APP_ID:?set it in .env}
     GITHUB_APP_CLIENT_ID: # passed on only if set
     GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:?set it in .env}
@@ -22,6 +26,15 @@ services:
     <<: *github
   worker:
     <<: *github
+    environment:
+      <<: *github-env
+      # Passed on only if set. The API does not need the keys, so it does not get them.
+      AI_REVIEW_ANTHROPIC_API_KEY:
+      AI_REVIEW_GEMINI_API_KEY:
+      AI_REVIEW_MODEL:
+      AI_REVIEW_EFFORT:
+      AI_REVIEW_RUN_LIMIT_USD:
+      AI_REVIEW_MONTH_LIMIT_USD:
 
 secrets:
   github_app_key:

@@ -153,6 +153,7 @@ def test_clear_request_context_removes_the_request_id(capsys: pytest.CaptureFixt
         ("pat github_pat_" + "d" * 40, "github_pat_" + "d" * 40),
         ("key sk-proj-" + "e" * 40, "sk-proj-" + "e" * 40),
         ("google AIza" + "f" * 35, "AIza" + "f" * 35),
+        ("google AQ." + "g_-1" * 12, "AQ." + "g_-1" * 12),
         ("Authorization: Bearer abc.def.ghi", "abc.def.ghi"),
         ("redis://user:s3cret@cache:6379", "s3cret"),
         (
@@ -181,7 +182,9 @@ def test_log_output_follows_stdout_when_it_is_replaced_after_configuration(
     assert "after_swap" not in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("name", ["sqlalchemy.engine", "httpx", "httpcore"])
+@pytest.mark.parametrize(
+    "name", ["sqlalchemy.engine", "httpx", "httpcore", "httpx2", "httpcore2", "anthropic"]
+)
 def test_leaky_library_loggers_stay_at_warning_even_when_debugging(name: str) -> None:
     _configure_json()  # configures the root logger at DEBUG
 
@@ -195,8 +198,8 @@ def test_redact_text_leaves_ordinary_text_alone() -> None:
 
 
 def test_redacting_a_long_dotted_word_is_quick() -> None:
-    started = time.perf_counter()
+    started = time.thread_time()
 
     redact_text("a." * 120_000)
 
-    assert time.perf_counter() - started < 1
+    assert time.thread_time() - started < 1

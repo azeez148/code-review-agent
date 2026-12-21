@@ -6,7 +6,7 @@ Responsibility:
 
 Owns:
     Leases and heartbeats, fenced writes, stage checkpoints, the attempt limit, and
-    the stage list (some are placeholders until Phase 5).
+    the stage list (``evaluate_policy`` is a placeholder until Phase 11).
 
 Does not own:
     Message delivery and retry timing (``runs.worker``), GitHub checks
@@ -14,7 +14,8 @@ Does not own:
 
 Boundaries:
     Every write starts with ``_fence``: still running, and the lease is ours. Stages
-    run outside any transaction, because real ones will take minutes.
+    run outside any transaction, because an AI call can take minutes. What a stage wants
+    to store is written together with its checkpoint, so either both exist or neither.
 """
 
 import threading
@@ -57,10 +58,26 @@ STAGE_NAMES: Final = (
     "evaluate_policy",
     "publish",
 )
+# Its summary says what the run came to: "outcome" and "partial".
+_OUTCOME_STAGE: Final = "finalize_findings"
 
-type Execute = Callable[[int], dict[str, Any]]
+type Summary = dict[str, Any]
+type Execute = Callable[[int], Summary | StageResult]
 
 _log = get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class StageResult:
+    """A summary, and rows to store with it.
+
+    ``save`` runs in the transaction that marks the stage as done, after checking that the
+    run is still ours. So expensive results are never stored twice, and never by a worker
+    that lost the run.
+    """
+
+    summary: Summary
+    save: Callable[[Session], None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,28 +299,36 @@ def _run_stages(
 
         error_type: str | None = None
         stop: StopRunError | None = None
-        summary: dict[str, Any] = {}
+        result: Summary | StageResult = {}
         try:
-            summary = stage.execute(run_id)
+            result = stage.execute(run_id)
         except StopRunError as exc:
             stop = exc
-            summary = {"stopped": exc.reason}
+            result = {"stopped": exc.reason}
         except (Exception, Interrupt) as exc:  # Interrupt: Dramatiq's time limit
             error_type = type(exc).__name__
+
+        if error_type is None:
+            try:
+                with transaction(session_factory) as session:
+                    _fence(session, run_id, owner)
+                    row = _move_stage(session, run_id, stage.name, StageStatus.SUCCEEDED)
+                    row.finished_at = func.now()
+                    if isinstance(result, StageResult):
+                        row.summary = result.summary
+                        result.save(session)
+                    else:
+                        row.summary = result
+                    if stop is not None:
+                        _finish(session, run_id, owner, stop.status, {"reason": stop.reason})
+                        return False
+            except SQLAlchemyError as exc:  # its message can quote the rows
+                error_type = type(exc).__name__
 
         if error_type is not None:
             _record_stage_failure(session_factory, run_id, owner, attempt, stage.name, error_type)
             msg = f"stage {stage.name} failed: {error_type}"
             raise StageFailedError(msg)  # outside the except block, so nothing is chained
-
-        with transaction(session_factory) as session:
-            _fence(session, run_id, owner)
-            row = _move_stage(session, run_id, stage.name, StageStatus.SUCCEEDED)
-            row.finished_at = func.now()
-            row.summary = summary
-            if stop is not None:
-                _finish(session, run_id, owner, stop.status, {"reason": stop.reason})
-                return False
     return True
 
 
@@ -338,6 +363,22 @@ def _record_stage_failure(
             _fence(session, run_id, owner, lease_owner=None, lease_expires_at=None)
 
 
+def _outcome(session: Session, run_id: int) -> tuple[RunOutcome, bool]:
+    """Read from the checkpoint what the run came to, and whether code was left out.
+
+    Without an answer from that stage, such as in a stack without GitHub, nothing was
+    reviewed.
+    """
+    summary = session.scalar(
+        select(ReviewStage.summary).where(
+            ReviewStage.run_id == run_id, ReviewStage.name == _OUTCOME_STAGE
+        )
+    )
+    summary = summary or {}
+    outcome = RunOutcome(summary.get("outcome", RunOutcome.NOT_REVIEWED))
+    return outcome, bool(summary.get("partial", False))
+
+
 def _finish(
     session: Session, run_id: int, owner: str, target: RunStatus, details: dict[str, Any]
 ) -> None:
@@ -348,15 +389,14 @@ def _finish(
     """
     check_run_transition(RunStatus.RUNNING, target)
     completed = target is RunStatus.COMPLETED
+    outcome, partial = _outcome(session, run_id) if completed else (None, False)
     _fence(
         session,
         run_id,
         owner,
         status=target,
-        # Nothing is reviewed yet, so a completed run is marked partial:
-        # policy must never treat it as a real pass. Phase 5 replaces this.
-        outcome=RunOutcome.PASSED if completed else None,
-        partial=completed,
+        outcome=outcome,
+        partial=partial,
         finished_at=func.now(),
         lease_owner=None,
         lease_expires_at=None,

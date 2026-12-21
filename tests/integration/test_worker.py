@@ -95,7 +95,7 @@ def test_a_run_completes_every_stage_once(factory: sessionmaker[Session], run_id
     assert execute_run(factory, run_id, "w1") is ExecutionResult.COMPLETED
 
     run = get_run(factory)
-    assert (run.status, run.outcome, run.partial) == ("completed", "passed", True)
+    assert (run.status, run.outcome, run.partial) == ("completed", "not_reviewed", False)
     assert (run.lease_owner, run.attempt) == (None, 1)
     assert stages(factory) == {stage.name: ("succeeded", 1) for stage in STAGES}
     event = last_audit(factory)

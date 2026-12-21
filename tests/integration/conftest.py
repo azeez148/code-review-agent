@@ -11,17 +11,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.rabbitmq import RabbitMqContainer
 
 from review_agent.db.engine import create_db_engine, create_session_factory, transaction
+from review_agent.github.client import API_BASE_URL, GitHubAppClient
 from review_agent.github.models import Installation, PullRequest, Repository
+from review_agent.runs.models import ReviewRun
 from review_agent.runs.service import sync_runs
 from review_agent.settings import Settings
+from tests.integration.fake_repository import FakeRepository
 
 POSTGRES_IMAGE = "postgres:17-alpine"
 RABBITMQ_IMAGE = "rabbitmq:4-management-alpine"
@@ -29,6 +34,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Every application table, children first. Extend when a migration adds tables.
 APP_TABLES = (
+    "finding_observations",
+    "model_invocations",
     "review_stages",
     "review_runs",
     "outbox_messages",
@@ -136,3 +143,18 @@ def run_id(factory: sessionmaker[Session]) -> int:
         run = sync_runs(session, pr.id, github_installation_id=77, review_repositories={"a/w"})
         assert run is not None
         return run.id
+
+
+@pytest.fixture
+def client(rsa_private_key_pem: str) -> Iterator[GitHubAppClient]:
+    with GitHubAppClient(issuer="4242", private_key_pem=SecretStr(rsa_private_key_pem)) as client:
+        yield client
+
+
+@pytest.fixture
+def repository(factory: sessionmaker[Session], run_id: int) -> Iterator[FakeRepository]:
+    """The repository and pull request of ``run_id``, on a fake GitHub."""
+    with transaction(factory) as session:
+        base_sha = session.get_one(ReviewRun, run_id).base_sha
+    with respx.mock(base_url=API_BASE_URL, assert_all_called=False) as router:
+        yield FakeRepository(router, base_sha)

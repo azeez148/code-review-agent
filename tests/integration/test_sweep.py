@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine, select, text, update
+from sqlalchemy import Engine, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from review_agent.audit.models import AuditEvent
@@ -73,7 +73,8 @@ def test_abandoned_runs_are_requeued_once(
 @pytest.mark.parametrize(
     "values",
     [
-        {"status": "queued", "updated_at": ago(minutes=5)},
+        # The database's clock, read during the test: a slow test run must not age it.
+        {"status": "queued", "updated_at": func.now() - timedelta(minutes=5)},
         {
             "status": "running",
             "lease_owner": "alive",

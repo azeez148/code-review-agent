@@ -32,8 +32,15 @@ class RunStatus(StrEnum):
 
 
 class RunOutcome(StrEnum):
-    """The verdict of a completed run (only completed runs have one)."""
+    """What a completed run came to (only completed runs have an outcome).
 
+    ``REVIEWED`` is not a verdict: an AI answered, and its findings say the rest. It must
+    never be read as "passed", because code under review can talk a model into silence.
+    The three verdicts are for the policy stage (Phase 11).
+    """
+
+    NOT_REVIEWED = "not_reviewed"  # the check says why
+    REVIEWED = "reviewed"
     PASSED = "passed"
     CHANGES_REQUESTED = "changes_requested"
     BLOCKED = "blocked"

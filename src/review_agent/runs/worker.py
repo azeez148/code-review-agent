@@ -5,7 +5,7 @@ Responsibility:
 
 Owns:
     The ``execute_review_run`` and ``close_check`` actors, their limits, and start-up,
-    including which parts make up a review.
+    including which parts make up a review and which adapter belongs to which AI provider.
 
 Does not own:
     What executing a run means (``runs.pipeline``) or sending outbox
@@ -25,11 +25,17 @@ from functools import partial
 from typing import Any, Final
 
 import dramatiq
+from pydantic import SecretStr
 from sqlalchemy.orm import Session, sessionmaker
 
 from review_agent.db.engine import create_db_engine, create_session_factory
 from review_agent.github.client import GitHubAppClient
+from review_agent.llm.anthropic import AnthropicClient
+from review_agent.llm.client import LLMClient
+from review_agent.llm.gemini import GeminiClient
+from review_agent.llm.registry import Provider, selectable_model
 from review_agent.log import bind_request_id, clear_request_context, configure_logging, get_logger
+from review_agent.review.spending import PaidCalls, SpendingLimits
 from review_agent.runs.broker import (
     CLOSE_CHECK_ACTOR,
     EXECUTE_RUN_ACTOR,
@@ -40,6 +46,7 @@ from review_agent.runs.pipeline import MAX_ATTEMPTS, Stage, create_stages, execu
 from review_agent.runs.preparation import Preparation
 from review_agent.runs.publisher import CheckPublisher
 from review_agent.runs.report import describe
+from review_agent.runs.review import Reviewer, ReviewSteps
 from review_agent.runs.target import RunTargets
 from review_agent.settings import Settings, get_settings
 
@@ -49,7 +56,16 @@ MAX_BACKOFF_MS: Final = 5 * 60 * 1000
 CLOSE_TIME_LIMIT_MS: Final = 5 * 60 * 1000
 CLOSE_MAX_RETRIES: Final = 25  # over an hour on average: outlasts GitHub's hourly limit
 
+_ADAPTERS: Final[dict[Provider, Callable[[SecretStr], LLMClient]]] = {
+    "anthropic": AnthropicClient,
+    "gemini": GeminiClient,
+}
+
 _log = get_logger(__name__)
+
+
+class MissingApiKeyError(ValueError):
+    """There is a key for an AI provider, but not for the one the model belongs to."""
 
 
 class CheckCloseError(Exception):
@@ -134,14 +150,58 @@ def create_github_client(settings: Settings) -> GitHubAppClient | None:
     return GitHubAppClient.from_settings(settings)
 
 
+def create_reviewer(settings: Settings, session_factory: sessionmaker[Session]) -> Reviewer | None:
+    """Return the AI to review with, or ``None`` without any API key.
+
+    The model decides the provider. A key for another provider stops the worker instead of
+    switching reviews off: the owner clearly wanted reviews, and must not have to guess why
+    there are none. Nor is another model chosen: that could send code to the wrong company.
+
+    Raises:
+        UnknownModelError: if the configured model is not one that reviews may use.
+        MissingApiKeyError: if only other providers have a key.
+    """
+    keys: dict[Provider, SecretStr | None] = {
+        "anthropic": settings.ai_review_anthropic_api_key,
+        "gemini": settings.ai_review_gemini_api_key,
+    }
+    if all(key is None for key in keys.values()):
+        _log.info("ai_review_not_configured", effect="checks show only what would be reviewed")
+        return None
+    model = selectable_model(settings.ai_review_model)
+    key = keys[model.provider]
+    if key is None:
+        msg = (
+            f"AI_REVIEW_MODEL is {model.name}, which needs "
+            f"AI_REVIEW_{model.provider.upper()}_API_KEY, but only another provider has a key"
+        )
+        raise MissingApiKeyError(msg)
+    limits = SpendingLimits(settings.ai_review_run_limit_usd, settings.ai_review_month_limit_usd)
+    # The client goes into PaidCalls and nowhere else.
+    calls = PaidCalls(session_factory, _ADAPTERS[model.provider](key), limits)
+    _log.info(
+        "ai_review_configured",
+        provider=model.provider,
+        model=model.name,
+        public_code_only=model.public_code_only,
+    )
+    return Reviewer(calls, model.name, settings.ai_review_effort, model.public_code_only)
+
+
 def create_review_stages(
-    targets: RunTargets, github: GitHubAppClient, publisher: CheckPublisher
+    session_factory: sessionmaker[Session],
+    targets: RunTargets,
+    github: GitHubAppClient,
+    publisher: CheckPublisher,
+    reviewer: Reviewer | None,
 ) -> tuple[Stage, ...]:
     """Return the stages for one execution, sharing one new workspace."""
     preparation = Preparation(targets, github)
+    review = ReviewSteps(session_factory, preparation, reviewer, publisher.confirm_wanted)
 
     def publish(run_id: int) -> dict[str, Any]:
-        return publisher.publish_result(run_id, describe(preparation.result(run_id)))
+        output = describe(preparation.result(run_id), review.result(run_id))
+        return publisher.publish_result(run_id, output)
 
     return create_stages(
         {
@@ -149,6 +209,8 @@ def create_review_stages(
             "resolve_config": preparation.resolve_config,
             "compute_scope": preparation.compute_scope,
             "build_context": preparation.build_context,
+            "primary_review": review.primary_review,
+            "finalize_findings": review.finalize_findings,
             "publish": publish,
         }
     )
@@ -168,7 +230,10 @@ def setup_worker() -> None:
     else:
         targets = RunTargets(session_factory, settings.review_repositories)
         publisher = CheckPublisher(session_factory, github, targets)
-        new_stages = partial(create_review_stages, targets, github, publisher)
+        reviewer = create_reviewer(settings, session_factory)
+        new_stages = partial(
+            create_review_stages, session_factory, targets, github, publisher, reviewer
+        )
         declare_actor(broker, session_factory, new_stages=new_stages)
         declare_close_actor(broker, publisher.close_check)
     dramatiq.set_broker(broker)

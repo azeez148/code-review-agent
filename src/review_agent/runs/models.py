@@ -18,7 +18,6 @@ Boundaries:
     ``runs.states``, so code and schema cannot drift apart.
 """
 
-from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
@@ -38,7 +37,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from review_agent.db.base import Base, IdMixin, TimestampMixin
+from review_agent.db.base import Base, IdMixin, TimestampMixin, sql_in
 from review_agent.github.models import SHA_LENGTH
 from review_agent.runs.states import (
     ACTIVE_RUN_STATUSES,
@@ -47,17 +46,6 @@ from review_agent.runs.states import (
     RunStatus,
     StageStatus,
 )
-
-
-def _sql_in(column: str, values: Iterable[str]) -> str:
-    """Render ``column IN ('a', 'b')`` from enum members (sorted for stable DDL).
-
-    Values come only from our own enums and constants, never from input, so building
-    the SQL text here is safe.
-    """
-    rendered = ", ".join(f"'{value}'" for value in sorted(values))
-    return f"{column} IN ({rendered})"
-
 
 RUN_TRIGGERS = ("pull_request", "manual")
 
@@ -71,16 +59,16 @@ class ReviewRun(IdMixin, TimestampMixin, Base):
 
     __tablename__ = "review_runs"
     __table_args__ = (
-        CheckConstraint(_sql_in("status", RunStatus), name="status_valid"),
-        CheckConstraint(_sql_in("trigger", RUN_TRIGGERS), name="trigger_valid"),
+        CheckConstraint(sql_in("status", RunStatus), name="status_valid"),
+        CheckConstraint(sql_in("trigger", RUN_TRIGGERS), name="trigger_valid"),
         CheckConstraint(
             f"(status = 'completed') = (outcome IS NOT NULL) "
-            f"AND (outcome IS NULL OR {_sql_in('outcome', RunOutcome)})",
+            f"AND (outcome IS NULL OR {sql_in('outcome', RunOutcome)})",
             name="outcome_matches_status",
         ),
         CheckConstraint("(lease_owner IS NULL) = (lease_expires_at IS NULL)", name="lease_pair"),
         CheckConstraint(
-            f"NOT ({_sql_in('status', TERMINAL_RUN_STATUSES)}) OR finished_at IS NOT NULL",
+            f"NOT ({sql_in('status', TERMINAL_RUN_STATUSES)}) OR finished_at IS NOT NULL",
             name="finished_when_terminal",
         ),
         CheckConstraint("attempt >= 0", name="attempt_non_negative"),
@@ -88,7 +76,7 @@ class ReviewRun(IdMixin, TimestampMixin, Base):
             "uq_review_runs_one_active_per_pr",
             "pull_request_id",
             unique=True,
-            postgresql_where=text(_sql_in("status", ACTIVE_RUN_STATUSES)),
+            postgresql_where=text(sql_in("status", ACTIVE_RUN_STATUSES)),
         ),
     )
 
@@ -121,7 +109,7 @@ class ReviewStage(IdMixin, TimestampMixin, Base):
     __tablename__ = "review_stages"
     __table_args__ = (
         UniqueConstraint("run_id", "name"),
-        CheckConstraint(_sql_in("status", StageStatus), name="status_valid"),
+        CheckConstraint(sql_in("status", StageStatus), name="status_valid"),
         CheckConstraint("attempt >= 0", name="attempt_non_negative"),
     )
 
