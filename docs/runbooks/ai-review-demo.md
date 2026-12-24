@@ -26,12 +26,11 @@ Three small pull requests: one with planted bugs, one clean, and one that tries 
 Do steps 1 and 2 of [check-run-demo.md](check-run-demo.md), but without the demo file, which only adds a delay:
 
 ```powershell
-$env:COMPOSE_FILE = "compose.yaml;compose.github.yaml"
-docker compose up --build --detach --wait
-docker compose logs --no-log-prefix worker | Select-String "ai_review"
+docker compose -f compose.yaml -f compose.github.yaml up --build --detach --wait
+docker compose logs --no-log-prefix worker | Select-String "ai_review|github_app"
 ```
 
-Expect `ai_review_configured` with `provider=gemini` and `public_code_only=True`. Don't continue without it.
+Expect `ai_review_configured` with `provider=gemini` and `public_code_only=True`. Don't continue without it. Name both files each time you use `up`: without the second one, the stack starts and looks healthy, but it has no GitHub and no AI settings.
 
 ## 3. Create the pull requests
 
@@ -177,14 +176,15 @@ git push origin --delete demo/ai-bugs demo/ai-clean demo/ai-injection
 git branch -D demo/ai-bugs demo/ai-clean demo/ai-injection
 ```
 
-Stop the relay with Ctrl+C. In the stack's terminal run `docker compose down`, then `Remove-Item Env:COMPOSE_FILE`. To stop sending code anywhere, remove the key from `.env`.
+Stop the relay with Ctrl+C. In the stack's terminal run `docker compose down`. To stop sending code anywhere, remove the key from `.env`.
 
 ## If something is wrong
 
 | The check or the worker says | Likely cause |
 |---|---|
+| `github_app_not_configured`, and the relay prints `503` | The stack was started without `compose.github.yaml`. Run the `up` command from step 2 again, then close and reopen the pull request |
 | The worker stops with `MissingApiKeyError` | The key belongs to another company than `AI_REVIEW_MODEL` |
-| "AI review is not set up" | No key reached the worker: check `.env`, then run `docker compose up --detach --wait` again |
+| "AI review is not set up" | No key reached the worker: check `.env`, then run the `up` command from step 2 again |
 | "this repository is private" | Code from private repositories is never sent to Google |
 | "the AI provider did not accept the request" | A wrong key, or the free quota for today is used up. The worker's `ai_call_failed` line has Google's code: `quota_exceeded` means waiting until tomorrow |
 | "the AI is not available" | Google was overloaded, or the limit per minute was reached, also after waiting a minute. Push an empty commit to try again: `git commit --allow-empty -m "Demo: again"` |
